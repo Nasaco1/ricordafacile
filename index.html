@@ -46,6 +46,23 @@ nav button.active{background:var(--accent);color:#fff}
 <h1>🌈 RicordaFacile</h1>
 <p>Terza liceo · una cosa alla volta</p>
 <p id="rf-stato" class="small">☁️ Controllo sincronizzazione…</p>
+<section class="card" id="materie-terza-liceo" aria-label="Materie di terza liceo">
+  <h2>📚 Materie di terza liceo</h2>
+  <p>Tocca una materia: si aprono i suoi appunti.</p>
+  <div class="materieGrid">
+    <button type="button" class="materiaBtn" style="border-color:#1565c0" onclick="apriMateria('Italiano')">📖 Italiano</button>
+    <button type="button" class="materiaBtn" style="border-color:#2e7d32" onclick="apriMateria('Matematica')">➗ Matematica</button>
+    <button type="button" class="materiaBtn" style="border-color:#283593" onclick="apriMateria('Fisica')">⚛️ Fisica</button>
+    <button type="button" class="materiaBtn" style="border-color:#00838f" onclick="apriMateria('Scienze')">🔬 Scienze</button>
+    <button type="button" class="materiaBtn" style="border-color:#c62828" onclick="apriMateria('Inglese')">🇬🇧 Inglese</button>
+    <button type="button" class="materiaBtn" style="border-color:#0277bd" onclick="apriMateria('Francese')">🇫🇷 Francese</button>
+    <button type="button" class="materiaBtn" style="border-color:#d84315" onclick="apriMateria('Spagnolo')">🇪🇸 Spagnolo</button>
+    <button type="button" class="materiaBtn" style="border-color:#ad1457" onclick="apriMateria('Arte')">🎨 Arte</button>
+    <button type="button" class="materiaBtn" style="border-color:#6d4c41" onclick="apriMateria('Storia')">🏛️ Storia</button>
+    <button type="button" class="materiaBtn" style="border-color:#4527a0" onclick="apriMateria('Filosofia')">💭 Filosofia</button>
+    <button type="button" class="materiaBtn" style="border-color:#558b2f" onclick="apriMateria('Educazione civica')">🇮🇹 Educazione civica</button>
+  </div>
+</section>
 
 <div id="rf-gate" style="display:none;position:fixed;inset:0;background:#fff8e7;z-index:50;padding:40px 20px;text-align:center">
   <h1>🌈 RicordaFacile</h1>
@@ -263,6 +280,10 @@ function render(){
   document.getElementById("tabs").innerHTML=TABS.map(t=>
     `<button class="${t===tab?"active":""}" onclick="tab='${t}';mostraRisposta=false;render()">${t}</button>`).join("");
   ({Oggi,Appunti,Agenda,Compiti,Ripasso,"Da didUP":DaDidUP,Timer,Premi,Impostazioni}[tab])();
+}
+function apriMateria(m){
+  materiaAppunti=m; modificaNota=-1; fotoInAttesa=[]; tab="Appunti"; render();
+  document.getElementById("app").scrollIntoView({behavior:"smooth"});
 }
 
 function Oggi(){
@@ -507,7 +528,7 @@ function Appunti(){
   const elenco=dati.note.map((n,i)=>({n,i})).filter(x=>x.n.materia===materiaAppunti);
   const inModifica=modificaNota>=0?dati.note[modificaNota]:null;
   app.innerHTML=`
-  <section class="card"><h2>📒 Appunti per materia</h2>
+  <section class="card"><h2>📒 Appunti — materie di terza liceo</h2>
     <p>A scuola: scrivi, detta o fai la foto della pagina.<br>
        A casa: unisci gli appunti e RicordaFacile fa <b>riassunto</b> e <b>schema</b>.</p>
     <div class="materieGrid">${materie.map(m=>{
