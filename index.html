@@ -94,12 +94,98 @@ if(!dati.precaricati20261217){
 let tab="Oggi", mostraRisposta=false, timerId=null, secondi=25*60;
 
 function salva(){localStorage.setItem("ricordafacile",JSON.stringify(dati));render()}
-function parla(testo){
-  speechSynthesis.cancel();
-  const u=new SpeechSynthesisUtterance(testo);u.lang="it-IT";u.rate=dati.impostazioni.velocita;
-  const v=speechSynthesis.getVoices().find(v=>v.lang.startsWith("it"));if(v)u.voice=v;
-  speechSynthesis.speak(u);
+/* ===== Pronuncia nella lingua giusta =====
+   Inglese, francese e spagnolo usano la voce della loro lingua.
+   Il latino usa una voce latina se il computer ce l'ha; altrimenti la voce
+   italiana, come si pronuncia di solito a scuola. Le istruzioni in italiano
+   restano in italiano: solo le parti in lingua straniera cambiano voce. */
+const LINGUE={Italiano:"it-IT",Inglese:"en-GB",Francese:"fr-FR",Spagnolo:"es-ES",Latino:"la-IT"};
+const PAROLE_LINGUA={
+ "en-GB":"the and of to in is are was were be been have has had do does did will would can could should watch end wife bath write sentences sentence start starts with that this these those what when where why how because but from you your yours he she we they my his her our their book read reading listen listening speak speaking homework story chapter page pages question answer answers good very always healthy fruit challenge statement disagree more couldn don't can't english language word words verb verbs present past future",
+ "fr-FR":"le les des du une est sont je tu il elle nous vous ils elles bonjour merci histoire livre classe sujet choix apporter votre vos notre nos expose oral sur au aux dans pour avec qui que pas plus très être avoir faire dire aller venir parler écouter lire écrire français chapitre résumé texte page pages question réponse réponses mot mots verbe verbes présent passé futur toujours aussi mais ou où quand comment pourquoi parce",
+ "es-ES":"el los las del una unos unas es son yo tú él ella nosotros vosotros ellos ellas hola gracias ejercicio ejercicios escribe escribid conjugar conjuga imperativo verbos verbo página libro ya está perífrasis español texto capítulo pregunta respuesta respuestas palabra palabras presente pasado futuro siempre también pero donde cuando cómo por qué porque habla hablar escuchar leer escribir",
+ "la-IT":"puella puer amo amas amat amamus amatis amant sum es est sumus estis sunt et cum ad ex non sed qui quae quod hic haec hoc ille illa illud rex regis lex legis vox vocis corpus corporis tempus temporis vita vitae terra terrae aqua aquae rosa rosae agricola poeta nauta dominus servus bellum verbum filius filia mater pater frater soror urbs civis hostis miles dux caesar cicero vergilius senatus populus romanus latina lingua pulchra bonus bona bonum magnus magna magnum"
+};
+const PAROLE_ITALIANE="il lo la i gli le di a da in con su per tra fra che e è sono ho hai ha abbiamo avete hanno una uno un del dello della dei degli delle nel nello nella nei negli nelle sul sullo sulla sui sugli sulle questo questa questi queste quello quella quelli quelle cosa cose fare fatto devi deve bisogna appena rifarai scrivi esercizio esercizi riassunto studiare pagina pagine compito compiti interrogazione verifica conversazione vedi vedere link classe libro capitolo testo domanda risposta risposte parola parole verbo verbi presente passato futuro sempre anche ma dove quando come perché storia inglese francese spagnolo latino italiano scienze matematica domani oggi ieri prossima prossimo";
+function conteggioParole(testo,parole){
+  const set=new Set(parole.split(" "));
+  return (testo.toLowerCase().match(/[a-zà-ÿ']+/g)||[]).filter(w=>set.has(w)).length;
 }
+function linguaSegmento(materia,segmento,contesto){
+  const target=LINGUE[materia];
+  const testo=segmento.trim();
+  if(!testo)return "it-IT";
+  /* Segni inconfondibili */
+  if(/[ñ¿¡]/.test(testo))return "es-ES";
+  if(/[çœ]/.test(testo))return "fr-FR";
+  const italiano=conteggioParole(testo,PAROLE_ITALIANE);
+  if(target&&target!=="it-IT"){
+    const straniero=conteggioParole(testo,PAROLE_LINGUA[target]||"");
+    if(straniero>0&&straniero>=italiano)return target;
+    if(italiano>0)return "it-IT";
+    /* Schede domanda/risposta: senza parole italiane è materiale in lingua */
+    if(contesto==="scheda")return target;
+    return "it-IT";
+  }
+  /* Altre materie: riconosci comunque una frase straniera evidente */
+  let migliore="it-IT",punti=1;
+  for(const lang of ["en-GB","fr-FR","es-ES","la-IT"]){
+    const n=conteggioParole(testo,PAROLE_LINGUA[lang]);
+    if(n>punti&&n>italiano){punti=n;migliore=lang}
+  }
+  return migliore;
+}
+function segmentiPronuncia(materia,testo,contesto){
+  const parti=String(testo??"").split(/(?<=[.!?;:])\s+|(?=\()|(?<=\))\s*/).map(x=>x.trim()).filter(Boolean);
+  const segmenti=[];
+  for(const parte of (parti.length?parti:[String(testo??"")])){
+    const lang=linguaSegmento(materia,parte,contesto);
+    const ultimo=segmenti[segmenti.length-1];
+    if(ultimo&&ultimo.lang===lang)ultimo.testo+=" "+parte;
+    else segmenti.push({testo:parte,lang});
+  }
+  return segmenti;
+}
+function vocePer(lang){
+  const voci=("speechSynthesis" in window)?speechSynthesis.getVoices():[];
+  const prefisso=lang.slice(0,2).toLowerCase();
+  return voci.find(v=>v.lang&&v.lang.toLowerCase()===lang.toLowerCase())
+      || voci.find(v=>v.lang&&v.lang.toLowerCase().startsWith(prefisso+"-"))
+      || voci.find(v=>v.lang&&v.lang.toLowerCase()===prefisso)
+      || null;
+}
+function pronunciaSegmenti(segmenti){
+  if(!("speechSynthesis" in window))return alert("Questo browser non ha la voce. Prova Chrome o Edge.");
+  speechSynthesis.cancel();
+  for(const seg of segmenti){
+    if(!seg.testo.trim())continue;
+    let lang=seg.lang,voce=vocePer(lang);
+    if(lang.startsWith("la")&&!voce){lang="it-IT";voce=vocePer(lang)} /* latino: voce italiana */
+    const u=new SpeechSynthesisUtterance(seg.testo);
+    u.lang=lang;
+    if(voce)u.voice=voce;
+    u.rate=lang.startsWith("it")?dati.impostazioni.velocita:Math.min(dati.impostazioni.velocita,0.85);
+    speechSynthesis.speak(u);
+  }
+}
+function parla(testo,materia,contesto){
+  if(!materia){pronunciaSegmenti([{testo:String(testo??""),lang:"it-IT"}]);return}
+  const segmenti=segmentiPronuncia(materia,testo,contesto);
+  if(contesto==="istruzioni")segmenti.unshift({testo:materia+":",lang:"it-IT"});
+  pronunciaSegmenti(segmenti);
+}
+function parlaFrase(lang,testo){pronunciaSegmenti([{testo,lang}])}
+function parlaCompito(i){const c=dati.compiti[i];if(c)parla(c.testo,c.materia,"istruzioni")}
+function parlaEvento(i){const e=dati.eventi[i];if(e)pronunciaSegmenti([{testo:e.tipo+" di "+e.materia+", "+fmt(e.data)+":",lang:"it-IT"},...segmentiPronuncia(e.materia,e.testo,"istruzioni")])}
+function parlaScheda(i,campo){const s=dati.schede[i];if(s)parla(s[campo],s.materia,"scheda")}
+function parlaNota(i){const n=dati.note[i];if(n)pronunciaSegmenti([{testo:n.titolo+".",lang:linguaSegmento(n.materia,n.titolo,"nota")},...segmentiPronuncia(n.materia,n.testo,"nota")])}
+function statoVoce(lang,nome){
+  const v=vocePer(lang);
+  if(v)return nome+": voce pronta ✅";
+  if(lang.startsWith("la"))return nome+": nessuna voce latina, uso la voce italiana";
+  return nome+": voce non trovata in questo computer, il browser proverà da solo";
+}
+if("speechSynthesis" in window){speechSynthesis.getVoices();speechSynthesis.addEventListener?.("voiceschanged",()=>speechSynthesis.getVoices());}
 function opzioniMaterie(sel){return MATERIE.map(m=>`<option ${m[0]===sel?"selected":""}>${m[0]}</option>`).join("")}
 function rigaMateria(m){return `<span class="pill" style="background:${colore(m)}">${icona(m)} ${esc(m)}</span>`}
 
@@ -186,18 +272,21 @@ function Oggi(){
     ${eventi.length?eventi.map(e=>`<div class="item" style="border-color:${colore(e.materia)}">${rigaMateria(e.materia)} <b>${esc(e.tipo)}</b> — ${esc(e.testo)}<br><span class="small">${fmt(e.data)}</span></div>`).join(""):"<p>Nessuna nei prossimi 7 giorni.</p>"}</section>`;
 }
 function leggiOggi(){
-  const o=oggiISO();
-  const parti=dati.compiti.filter(c=>!c.fatto).map(c=>c.materia+": "+c.testo)
-    .concat(dati.eventi.filter(e=>e.data>=o).sort((a,b)=>a.data.localeCompare(b.data))
-      .slice(0,5).map(e=>e.tipo+" di "+e.materia+" "+fmt(e.data)+": "+e.testo));
-  parla(parti.length?parti.join(". "):"Niente da fare. Brava!");
+  const o=oggiISO(),segmenti=[];
+  dati.compiti.filter(c=>!c.fatto).forEach(c=>{
+    segmenti.push({testo:c.materia+":",lang:"it-IT"},...segmentiPronuncia(c.materia,c.testo,"istruzioni"));
+  });
+  dati.eventi.filter(e=>e.data>=o).sort((a,b)=>a.data.localeCompare(b.data)).slice(0,5).forEach(e=>{
+    segmenti.push({testo:e.tipo+" di "+e.materia+" "+fmt(e.data)+":",lang:"it-IT"},...segmentiPronuncia(e.materia,e.testo,"istruzioni"));
+  });
+  pronunciaSegmenti(segmenti.length?segmenti:[{testo:"Niente da fare. Brava!",lang:"it-IT"}]);
 }
 function itemCompito(c){
   const i=dati.compiti.indexOf(c);
   return `<div class="item ${c.fatto?"done":""}" style="border-color:${colore(c.materia)}">
     <button onclick="segnaCompito(${i})">${c.fatto?"✅ Fatto":"⬜ Da fare"}</button>
     ${rigaMateria(c.materia)} ${esc(c.testo)}<br><span class="small">${fmt(c.data)}</span>
-    <button onclick="parla('${esc(c.materia)}: ${esc(c.testo)}')">🔊</button>
+    <button title="Ascolta con la pronuncia giusta" onclick="parlaCompito(${i})">🔊 Pronuncia</button>
     <button class="danger" onclick="if(confirm('Eliminare?')){dati.compiti.splice(${i},1);salva()}">🗑</button></div>`;
 }
 function segnaCompito(i){
@@ -230,7 +319,7 @@ function Agenda(){
     ${eventi.length?eventi.map(e=>{const i=dati.eventi.indexOf(e);const giorni=Math.round((new Date(e.data)-new Date(oggiISO()))/864e5);
       return `<div class="item" style="border-color:${colore(e.materia)}">${rigaMateria(e.materia)} <b>${esc(e.tipo)}</b> — ${esc(e.testo)}
       <br><span class="small">${fmt(e.data)} ${giorni===0?"· OGGI":giorni===1?"· domani":giorni>1?"· tra "+giorni+" giorni":"· passata"}</span>
-      <button onclick="parla('${esc(e.tipo)} di ${esc(e.materia)}, ${fmt(e.data)}: ${esc(e.testo)}')">🔊</button>
+      <button title="Ascolta con la pronuncia giusta" onclick="parlaEvento(${i})">🔊 Pronuncia</button>
       <button class="danger" onclick="if(confirm('Eliminare?')){dati.eventi.splice(${i},1);salva()}">🗑</button></div>`}).join(""):"<p>Agenda vuota.</p>"}</section>`;
 }
 function aggiungiEvento(){
@@ -248,8 +337,9 @@ function Ripasso(){
     <button class="primary" onclick="aggiungiScheda()">Aggiungi</button></section>
   <section class="card flash"><h2>🧠 Ripasso di oggi (${dovute.length})</h2>
     ${s?`${rigaMateria(s.materia)}<p class="q">${esc(s.q)}</p>
-      <button onclick="parla('${esc(s.q)}')">🔊 Ascolta domanda</button>
+      <button onclick="parlaScheda(dati.schede.indexOf(s),'q')">🔊 Ascolta domanda</button>
       ${mostraRisposta?`<p>${esc(s.a)}</p>
+        <button onclick="parlaScheda(dati.schede.indexOf(s),'a')">🔊 Ascolta risposta</button>
         <button class="good" onclick="valuta(true)">✅ La sapevo</button>
         <button class="warn" onclick="valuta(false)">🔁 Ancora da imparare</button>`
       :`<button class="primary" onclick="mostraRisposta=true;render()">Mostra risposta</button>`}`
@@ -258,6 +348,8 @@ function Ripasso(){
   <section class="card"><h2>Tutte le schede (${dati.schede.length})</h2>
     ${dati.schede.map((x,i)=>`<div class="item" style="border-color:${colore(x.materia)}">${rigaMateria(x.materia)} <b>${esc(x.q)}</b> — ${esc(x.a)}
       <br><span class="small">Prossimo ripasso: ${fmt(x.prossima)}</span>
+      <button title="Ascolta con la pronuncia giusta" onclick="parlaScheda(${i},'q')">🔊 Domanda</button>
+      <button title="Ascolta con la pronuncia giusta" onclick="parlaScheda(${i},'a')">🔊 Risposta</button>
       <button class="danger" onclick="if(confirm('Eliminare?')){dati.schede.splice(${i},1);salva()}">🗑</button></div>`).join("")||"<p>Nessuna scheda.</p>"}</section>`;
 }
 function aggiungiScheda(){
@@ -279,7 +371,7 @@ function Note(){
   <section class="card"><h2>📝 Note</h2>
     ${dati.note.length?dati.note.map((n,i)=>`<div class="item" style="border-color:${colore(n.materia)}">${rigaMateria(n.materia)} <b>${esc(n.titolo)}</b>
       <p>${esc(n.testo).replace(/\n/g,"<br>")}</p>
-      <button onclick="parla(dati.note[${i}].titolo+'. '+dati.note[${i}].testo)">🔊 Ascolta</button>
+      <button title="Ascolta con la pronuncia giusta" onclick="parlaNota(${i})">🔊 Ascolta</button>
       <button class="danger" onclick="if(confirm('Eliminare?')){dati.note.splice(${i},1);salva()}">🗑</button></div>`).join(""):"<p>Nessuna nota.</p>"}</section>`;
 }
 function aggiungiNota(){
@@ -421,7 +513,18 @@ function Impostazioni(){
       <button onclick="dati.impostazioni.sfondo='#ffffff';salva()">Bianco</button></p>
     <p>Velocità voce:
       <button onclick="dati.impostazioni.velocita=0.8;salva();parla('Voce lenta')">Lenta</button>
-      <button onclick="dati.impostazioni.velocita=0.95;salva();parla('Voce normale')">Normale</button></p></section>
+      <button onclick="dati.impostazioni.velocita=0.95;salva();parla('Voce normale')">Normale</button></p>
+    <h3>🗣️ Pronuncia nelle lingue</h3>
+    <p>Compiti, schede e note in inglese, francese, spagnolo e latino si ascoltano
+       con la voce della loro lingua. Le istruzioni in italiano restano in italiano.</p>
+    <p>
+      <button onclick="parlaFrase('en-GB','Watch the end of the Wife of Bath.')">🇬🇧 Prova inglese</button>
+      <button onclick="parlaFrase('fr-FR','Bonjour, je parle français.')">🇫🇷 Prova francese</button>
+      <button onclick="parlaFrase('es-ES','Hola, hablo español.')">🇪🇸 Prova spagnolo</button>
+      <button onclick="parlaFrase('la-IT','Lingua Latina pulchra est.')">🏺 Prova latino</button>
+    </p>
+    <p class="small">${statoVoce("en-GB","Inglese")}<br>${statoVoce("fr-FR","Francese")}<br>
+       ${statoVoce("es-ES","Spagnolo")}<br>${statoVoce("la-IT","Latino")}</p></section>
   <section class="card"><h2>⏰ Allarmi promemoria</h2>
     <p>Allarmi per verifiche, interrogazioni, compiti e schede:
       <button onclick="dati.impostazioni.allarmi=!dati.impostazioni.allarmi;salva()">${i.allarmi?"✅ Accesi":"⬜ Spenti"}</button></p>
