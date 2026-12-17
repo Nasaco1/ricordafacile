@@ -1,0 +1,16 @@
+{
+  "name": "RicordaFacile",
+  "short_name": "RicordaFacile",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#faf6f0",
+  "theme_color": "#5b7c99",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

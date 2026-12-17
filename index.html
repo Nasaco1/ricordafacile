@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RicordaFacile</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#5b7c99">
+<link rel="icon" href="icon.svg">
+<style>
+:root { --bg:#faf6f0; --text:#2c2416; --accent:#5b7c99; }
+* { box-sizing:border-box; }
+body {
+  margin:0; padding:20px;
+  font-family: Verdana, Arial, sans-serif;
+  font-size:22px; line-height:1.7;
+  background:var(--bg); color:var(--text);
+  max-width:900px; margin:0 auto;
+}
+h1 { font-size:32px; text-align:center; margin:10px 0; }
+.date { text-align:center; font-size:20px; margin-bottom:20px; color:#555; }
+.progress { height:16px; background:#e0d6c8; border-radius:8px; margin:16px 0; overflow:hidden; }
+.progress-bar { height:100%; background:#50c878; width:0%; transition:width .3s; }
+.task {
+  background:#fffefb; border:3px solid #e0d6c8; border-radius:16px;
+  padding:18px; margin:16px 0; display:flex; align-items:center; gap:16px;
+}
+.task.done { opacity:0.55; }
+.badge { padding:6px 12px; border-radius:20px; color:white; font-weight:bold; white-space:nowrap; }
+.task-text { flex:1; font-size:22px; }
+button.fatto, button.ascolta, button.big {
+  font-family:Verdana,Arial,sans-serif; font-size:20px; font-weight:bold;
+  padding:16px 24px; border:none; border-radius:12px; cursor:pointer; color:white;
+}
+button.fatto { background:#50c878; min-width:120px; }
+button.fatto.done { background:#aaa; }
+button.ascolta { background:#5b7c99; width:100%; margin:12px 0; font-size:22px; padding:18px; }
+button.big { background:#5b7c99; }
+details { margin-top:30px; background:#fff; border-radius:16px; padding:16px; }
+summary { font-size:20px; cursor:pointer; font-weight:bold; }
+input, textarea, select { font-family:Verdana,Arial,sans-serif; font-size:18px; padding:12px; width:100%; margin:8px 0; border-radius:8px; border:2px solid #e0d6c8; }
+.secret-box { text-align:center; padding:40px 20px; }
+</style>
+</head>
+<body>
+<div id="app" style="display:none;">
+  <h1>📚 RicordaFacile</h1>
+  <div class="date" id="today-date"></div>
+  <div class="progress"><div class="progress-bar" id="progress"></div></div>
+  <button class="ascolta" onclick="ascolta()">🔊 ASCOLTA i compiti da fare</button>
+  <div id="tasks"></div>
+
+  <details>
+    <summary>➕ Aggiungi compito</summary>
+    <input id="new-title" placeholder="Titolo del compito">
+    <input id="new-date" type="date">
+    <select id="new-subject">
+      <option value="scienze">🔬 Scienze</option>
+      <option value="spagnolo">🇪🇸 Spagnolo</option>
+      <option value="francese">🇫🇷 Francese</option>
+      <option value="inglese">🇬🇧 Inglese</option>
+      <option value="altro">📌 Altro</option>
+    </select>
+    <button class="big" onclick="aggiungi()">Aggiungi</button>
+  </details>
+
+  <details>
+    <summary>📋 Incolla da didUP (solo titoli e date)</summary>
+    <textarea id="paste" rows="6" placeholder="Incolla qui i compiti da didUP o Classroom. Il programma prende solo titoli e date. Ignora voti e dati sensibili."></textarea>
+    <button class="big" onclick="incolla()">Importa</button>
+  </details>
+</div>
+
+<div id="secret-screen" class="secret-box">
+  <h1>Codice famiglia</h1>
+  <p>Inserisci il codice segreto una volta sola.</p>
+  <input id="secret-input" placeholder="Codice famiglia" type="password">
+  <button class="big" onclick="salvaCodice()">Entra</button>
+</div>
+
+<!-- ==================== INCOLLA QUI LA CONFIGURAZIONE FIREBASE ==================== -->
+<script type="module">
+// Sostituisci tutto il blocco sotto con quello che ti dà Firebase
+const firebaseConfig = {
+  apiKey: "AIzaSyAzFBzZVNJj6KgCYytfIzpMhEQGqFrAOPE",
+  authDomain: "ricordafacile.firebaseapp.com",
+  databaseURL: "https://ricordafacile-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "ricordafacile",
+  storageBucket: "ricordafacile.firebasestorage.app",
+  messagingSenderId: "602544934898",
+  appId: "1:602544934898:web:2fb6d3f7a21c2a22e1e56b"
+};
+// ==================================================================================
+
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getDatabase, ref, onValue, set, push, update, remove } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+
+const app = initializeApp(firebaseConfig);
+const db = getDatabase(app);
+const auth = getAuth(app);
+
+let secret = localStorage.getItem("rf-secret") || "";
+let tasksRef;
+
+const SUBJECTS = {
+  scienze: { name:"Scienze", color:"#27ae60", icon:"🔬" },
+  spagnolo: { name:"Spagnolo", color:"#e74c3c", icon:"🇪🇸" },
+  francese: { name:"Francese", color:"#3498db", icon:"🇫🇷" },
+  inglese: { name:"Inglese", color:"#2980b9", icon:"🇬🇧" },
+  altro: { name:"Altro", color:"#7f8c8d", icon:"📌" }
+};
+
+const INITIAL = [
+  { id:"s1", title:"Interrogazione", date:"2026-12-18", subject:"scienze", done:false },
+  { id:"s2", title:"Esercizio perifrasi verbali (appena fatto, devi fare, stai per fare, rifarai, bisogna fare)", date:"2026-12-18", subject:"spagnolo", done:false },
+  { id:"s3", title:"Riassunto p.76 es.1-7", date:"2026-12-18", subject:"francese", done:false },
+  { id:"s4", title:"Conversazione Wife of Bath (link in Classroom)", date:"2026-12-21", subject:"inglese", done:false }
+];
+
+function todayStr() {
+  return new Date().toLocaleDateString("it-IT", { weekday:"long", day:"numeric", month:"long", year:"numeric" });
+}
+
+window.salvaCodice = () => {
+  const code = document.getElementById("secret-input").value.trim().replace(/[^A-Za-z0-9_-]/g, "");
+  if (!code) return alert("Inserisci un codice");
+  localStorage.setItem("rf-secret", code);
+  secret = code;
+  start();
+};
+
+async function start() {
+  try { await signInAnonymously(auth); } catch(e) { alert("Connessione non riuscita. Controlla internet e riprova."); return; }
+  document.getElementById("secret-screen").style.display = "none";
+  document.getElementById("app").style.display = "block";
+  document.getElementById("today-date").textContent = todayStr();
+  tasksRef = ref(db, "famiglia/" + secret + "/compiti");
+  onValue(tasksRef, (snap) => {
+    let data = snap.val();
+    if (!data) {
+      // prima volta: carica i compiti iniziali
+      const obj = {};
+      INITIAL.forEach(t => obj[t.id] = t);
+      set(tasksRef, obj);
+      return;
+    }
+    render(Object.values(data));
+  });
+}
+
+function render(list) {
+  list.sort((a,b) => a.date.localeCompare(b.date) || a.title.localeCompare(b.title));
+  const cont = document.getElementById("tasks");
+  cont.innerHTML = "";
+  let doneCount = 0;
+  list.forEach(t => {
+    if (t.done) doneCount++;
+    const s = SUBJECTS[t.subject] || SUBJECTS.altro;
+    const div = document.createElement("div");
+    div.className = "task" + (t.done ? " done" : "");
+    div.innerHTML = `
+      <span class="badge" style="background:${s.color}">${s.icon} ${s.name}</span>
+      <div class="task-text"><strong>${t.date.slice(8,10)}/${t.date.slice(5,7)}</strong> — ${t.title}</div>
+      <button class="fatto ${t.done?"done":""}" onclick="toggle('${t.id}', ${!t.done})">${t.done?"Fatto":"FATTO"}</button>
+    `;
+    cont.appendChild(div);
+  });
+  const pct = list.length ? Math.round(doneCount / list.length * 100) : 0;
+  document.getElementById("progress").style.width = pct + "%";
+}
+
+window.toggle = (id, newDone) => {
+  update(ref(db, "famiglia/" + secret + "/compiti/" + id), { done: newDone });
+};
+
+window.aggiungi = () => {
+  const title = document.getElementById("new-title").value.trim();
+  const date = document.getElementById("new-date").value;
+  const subject = document.getElementById("new-subject").value;
+  if (!title || !date) return alert("Metti titolo e data");
+  const newRef = push(tasksRef);
+  set(newRef, { id: newRef.key, title, date, subject, done:false });
+  document.getElementById("new-title").value = "";
+};
+
+window.incolla = () => {
+  const text = document.getElementById("paste").value;
+  const lines = text.split("\n").map(l => l.trim()).filter(l => l && !l.toLowerCase().includes("voto") && !l.toLowerCase().includes("media"));
+  // importazione semplice: ogni riga diventa un compito con data di oggi
+  const today = new Date().toISOString().slice(0,10);
+  lines.forEach(line => {
+    const newRef = push(tasksRef);
+    set(newRef, { id: newRef.key, title: line.substring(0,120), date: today, subject:"altro", done:false });
+  });
+  document.getElementById("paste").value = "";
+  alert("Importati " + lines.length + " compiti");
+};
+
+window.ascolta = () => {
+  const tasks = document.querySelectorAll(".task:not(.done) .task-text");
+  let testo = "Compiti da fare. ";
+  tasks.forEach(t => testo += t.textContent + ". ");
+  if (tasks.length === 0) testo = "Tutti i compiti sono fatti. Brava!";
+  const u = new SpeechSynthesisUtterance(testo);
+  u.lang = "it-IT";
+  u.rate = 0.9;
+  speechSynthesis.speak(u);
+};
+
+if (secret) start();
+</script>
+<script>if("serviceWorker" in navigator){navigator.serviceWorker.register("sw.js");}</script>
+</body>
+</html>
