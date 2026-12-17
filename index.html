@@ -64,7 +64,7 @@ nav button.active{background:var(--accent);color:#fff}
 <header class="hero">
 <h1>🌈 RicordaFacile DSA</h1>
 <p>Studia una scheda alla volta · Terza liceo</p>
-<p id="rf-stato" class="small">☁️ Controllo sincronizzazione…</p>
+<p id="rf-stato" class="small" style="display:none">☁️ Controllo sincronizzazione…</p>
 <nav class="topNav" aria-label="Menu principale">
   <button type="button" class="active" onclick="tornaHome()">🏠 Home</button>
   <button type="button" onclick="vaiMaterie()">📚 Materie</button>
@@ -77,7 +77,7 @@ nav button.active{background:var(--accent);color:#fff}
   <p>Scegli una materia e studia una scheda alla volta.</p>
   <button class="avantiDSA" type="button" onclick="vaiMaterie()">Vai alle materie</button>
 </section>
-<section class="card" id="materie-terza-liceo" aria-label="Materie di terza liceo">
+<section class="card" id="materie-terza-liceo" style="display:none" aria-label="Materie di terza liceo">
   <h2 style="font-size:36px">📚 Materie — Scegli materia</h2>
   <p style="font-size:24px">Tocca una materia colorata.<br>Si aprono i suoi appunti e la foto della pagina.</p>
   <div class="materieGrid">
@@ -94,7 +94,7 @@ nav button.active{background:var(--accent);color:#fff}
     <button type="button" class="materiaBtn" style="background:#558b2f" data-materia="Educazione civica">🇮🇹 Educazione civica</button>
   </div>
 </section>
-<section class="schedaDSA" id="scheda-dsa" aria-label="Scheda DSA di esempio">
+<section class="schedaDSA" id="scheda-dsa" style="display:none" aria-label="Scheda DSA di esempio">
   <h2>Scheda 1 — La retta</h2>
   <div class="schemaRosa"><div class="titoloRosa">La retta</div>
     <div class="box3"><div>Equazione<br>y = mx + q</div><div>m = inclinazione</div><div>q = intercetta</div></div>
@@ -117,7 +117,6 @@ nav button.active{background:var(--accent);color:#fff}
   <button class="primary" style="font-size:24px;padding:16px 32px;background:#2e7d32" onclick="rfOffline()">▶ Usa subito senza codice</button>
   <p class="small">Senza codice funziona lo stesso su questo computer.<br>Il codice serve solo per vedere gli stessi dati su Mac e Windows.</p>
 </div>
-<nav id="tabs"></nav>
 <main id="app"></main>
 
 <script>
@@ -162,7 +161,7 @@ if(!dati.precaricati20261217){
   dati.precaricati20261217=true;
   localStorage.setItem("ricordafacile",JSON.stringify(dati));
 }
-let tab="Oggi", mostraRisposta=false, timerId=null, secondi=25*60, pulisciForm=false;
+let tab="Appunti", vista="home", mostraRisposta=false, timerId=null, secondi=25*60, pulisciForm=false;
 
 function salva(){localStorage.setItem("ricordafacile",JSON.stringify(dati));render()}
 /* ===== Pronuncia nella lingua giusta =====
@@ -321,38 +320,36 @@ function Premi(){
 }
 const TABS=["Oggi","Appunti","Compiti","Agenda","Ripasso","Da didUP","Timer","Premi","Impostazioni"];
 function render(){
-  const inHome=(tab==="Oggi");
-  ["benvenuta","materie-terza-liceo","scheda-dsa"].forEach(id=>{
-    const el=document.getElementById(id); if(el)el.style.display=inHome?"":"none";
+  /* Semplice DSA: una cosa alla volta.
+     Home = solo Benvenuta. Materie = solo le materie. Materia = solo la sua scheda. */
+  const mostra={benvenuta:vista==="home","materie-terza-liceo":vista==="materie","scheda-dsa":false};
+  Object.keys(mostra).forEach(id=>{
+    const el=document.getElementById(id); if(el)el.style.display=mostra[id]?"":"none";
   });
   document.querySelectorAll(".topNav button").forEach((b,i)=>{
-    b.classList.toggle("active",(i===0&&inHome)||(i===1&&tab==="Appunti"));
+    b.classList.toggle("active",(i===0&&vista==="home")||(i===1&&vista!=="home"));
   });
   const titoloPrima=pulisciForm?"":document.getElementById("aTitolo")?.value;
   const testoPrima=pulisciForm?"":document.getElementById("aTesto")?.value;
   pulisciForm=false;
   document.documentElement.style.setProperty("--fs",dati.impostazioni.fs+"px");
   document.documentElement.style.setProperty("--bg",dati.impostazioni.sfondo);
-  document.getElementById("tabs").innerHTML=TABS.map(t=>
-    `<button class="${t===tab?"active":""}" onclick="tab='${t}';mostraRisposta=false;render()">${t}</button>`).join("");
-  ({Oggi,Appunti,Agenda,Compiti,Ripasso,"Da didUP":DaDidUP,Timer,Premi,Impostazioni}[tab])();
-  if(tab==="Appunti"&&modificaNota<0){
+  if(vista==="materia") Appunti(); else app.innerHTML="";
+  if(vista==="materia"&&modificaNota<0){
     const t=document.getElementById("aTitolo"),x=document.getElementById("aTesto");
     if(t&&titoloPrima)t.value=titoloPrima;
     if(x&&testoPrima)x.value=testoPrima;
   }
 }
 function apriMateria(m){
-  materiaAppunti=m; modificaNota=-1; fotoInAttesa=[]; schemaAperto=-1; pulisciForm=true; tab="Appunti"; render();
+  materiaAppunti=m; modificaNota=-1; fotoInAttesa=[]; schemaAperto=-1; pulisciForm=true; vista="materia"; render();
   window.scrollTo(0,0);
 }
-function tornaHome(){ tab="Oggi"; render(); window.scrollTo(0,0); }
+function tornaHome(){ vista="home"; render(); window.scrollTo(0,0); }
 window.apriMateria=apriMateria;
 window.tornaHome=tornaHome;
 function vaiMaterie(){
-  tab="Oggi"; render();
-  const home=document.getElementById("materie-terza-liceo");
-  if(home)home.scrollIntoView({behavior:"smooth",block:"start"});
+  vista="materie"; render(); window.scrollTo(0,0);
 }
 function apriCaricaFoto(){
   apriMateria(materiaAppunti||"Fisica");
@@ -726,33 +723,27 @@ function Appunti(){
     <button onclick="leggiFotoForm()">🔎 Leggi testo dalla foto</button>
     <button type="button" class="primary" style="font-size:28px;padding:20px 28px;background:#1565c0" onclick="mostraSchemaForm()">🗺️ Fai schema</button>
     <div id="aFotoAnteprima"></div>
-    <div id="schema-form-box" class="schema aperto" tabindex="-1" style="display:block">
-      ${htmlSchedaDSA("Schema — "+materiaAppunti,"Foto: aggiungi la pagina da studiare.\nLeggi: tocca Leggi testo dalla foto.\nSchema: tocca Fai schema.","guida","avantiGuida()")}
-    </div>
+    <div id="schema-form-box" class="schema aperto" tabindex="-1" style="display:none"></div>
     <button class="primary" onclick="salvaAppunto()">${inModifica?"💾 Salva modifiche":"💾 Salva appunto"}</button>
     ${inModifica?`<button onclick="modificaNota=-1;fotoInAttesa=[];render()">Annulla</button>`:""}
   </section>
-  <section class="card"><h2>${icona(materiaAppunti)} Appunti di ${esc(materiaAppunti)} (${elenco.length})</h2>
-    ${elenco.length>=2?`<p><button class="primary" onclick="unisciAppunti(true)">🧩 Unisci tutti gli appunti di ${esc(materiaAppunti)}</button>
-      <button onclick="unisciAppunti(false)">🧩 Unisci solo quelli spuntati</button></p>
-      <p class="small">Unendo, gli appunti diventano uno solo con riassunto e schema pronti.</p>`:""}
-    ${elenco.length?elenco.map(({n,i})=>`
+  <section class="card"><h2>${icona(materiaAppunti)} Le mie schede di ${esc(materiaAppunti)} (${elenco.length})</h2>
+    <p>Tocca una scheda. Si apre <b>una scheda alla volta</b>.</p>
+    ${elenco.length>=2?`<p><button class="primary" onclick="unisciAppunti(true)">🧩 Unisci tutte le schede di ${esc(materiaAppunti)}</button></p>`:""}
+    ${elenco.length?elenco.map(({n,i})=>i===schemaAperto?`
     <div class="item" style="background:${colore(n.materia)}">
-      <label><input type="checkbox" class="unisciCheck" value="${i}" style="width:28px;height:28px"> unisci</label>
-      ${rigaMateria(n.materia)} <b>${esc(n.titolo)}</b>
-      <span class="small">${n.data?fmt(n.data):""}</span>
-      <p>${esc(n.testo).replace(/\n/g,"<br>")}</p>
+      <b style="font-size:28px">${esc(n.titolo)}</b>
       ${(n.foto||[]).map(src=>`<span class="fotoBox"><img src="${src}" alt="Foto pagina ${esc(n.titolo)}" onclick="window.open(this.src)"></span>`).join("")}
-      ${n.riassunto?`<div class="riassunto"><h3>✨ Riassunto</h3><p>${esc(n.riassunto).replace(/\n/g,"<br>")}</p></div>`:""}
-      ${i===schemaAperto?`<div class="schema aperto" id="schema-aperto" tabindex="-1">${htmlSchedaDSA(n.titolo,n.testo||"Foto della pagina da studiare","nota-"+i,"avantiNota("+i+")")}</div>`:""}
-      <button type="button" class="primary" onclick="faiRiassunto(${i})">✨ Fai riassunto</button>
-      <button type="button" class="primary" style="font-size:26px;padding:18px 26px;background:#1565c0" onclick="faiSchema(${i})">🗺️ Fai schema</button>
-      ${(n.foto||[]).length?`<button onclick="leggiFotoAppunto(${i})">🔎 Leggi foto</button>`:""}
+      <div class="schema aperto" id="schema-aperto" tabindex="-1">${htmlSchedaDSA(n.titolo,n.testo||"Foto della pagina da studiare","nota-"+i,"avantiNota("+i+")")}</div>
       <button title="Ascolta con la pronuncia giusta" onclick="parlaNota(${i})">🔊 Ascolta</button>
-      ${n.riassunto?`<button onclick="parla(dati.note[${i}].riassunto,dati.note[${i}].materia,'nota')">🔊 Ascolta riassunto</button>`:""}
+      ${(n.foto||[]).length?`<button onclick="leggiFotoAppunto(${i})">🔎 Leggi foto</button>`:""}
       <button onclick="modificaNota=${i};fotoInAttesa=[...(dati.note[${i}].foto||[])];render();window.scrollTo(0,0)">✏️ Modifica</button>
-      <button class="danger" onclick="if(confirm('Eliminare questo appunto?')){dati.note.splice(${i},1);salva()}">🗑</button>
-    </div>`).join(""):`<p>Nessun appunto di ${esc(materiaAppunti)} ancora. Il primo lo scrivi qui sopra. 🌱</p>`}
+      <button onclick="schemaAperto=-1;render()">Chiudi scheda</button>
+      <button class="danger" onclick="if(confirm('Eliminare questa scheda?')){dati.note.splice(${i},1);schemaAperto=-1;salva()}">🗑</button>
+    </div>`:`
+    <div class="item" style="background:${colore(n.materia)}">
+      <button type="button" class="primary" style="font-size:26px;padding:18px 26px;background:#1565c0" onclick="faiSchema(${i})">🗺️ ${esc(n.titolo)}</button>
+    </div>`).join(""):`<p>Nessuna scheda di ${esc(materiaAppunti)} ancora. La prima la fai qui sopra, con la foto. 🌱</p>`}
   </section>`;
   anteprimaFoto();
 }
@@ -899,7 +890,7 @@ function confermaImport(){
     }
   }
   anteprimaImport=[];
-  tab=scelti.some(x=>x.tipo==="nota")&&!scelti.some(x=>x.tipo==="compito")?"Appunti":"Compiti";
+  vista="materie";
   salva();
   alert("Importati: "+aggiunti+(giaPresenti?". Già presenti, saltati: "+giaPresenti:"")+". Brava! 🎉");
 }
