@@ -525,8 +525,8 @@ function datiScheda(titolo,testo){
   const righe=String(testo||"").split(/\n+/).map(r=>r.trim()).filter(Boolean);
   const coppie=[];
   for(const r of righe){
-    const m=r.match(/^([^:=\-–—]{2,45})\s*[:=]\s*(.{3,})$/);
-    if(m)coppie.push([m[1].trim(),m[2].trim()]);
+    const m=r.match(/^([^:=\-–—]{1,45})\s*[:=]\s*(.{3,})$/);
+    if(m&&!/^esempio$/i.test(m[1].trim()))coppie.push([m[1].trim(),m[2].trim()]);
     if(coppie.length>=3)break;
   }
   const frasi=frasiDi(testo).filter(f=>f.length>8);
@@ -536,15 +536,17 @@ function datiScheda(titolo,testo){
     spiegazioni=coppie.map(c=>c[0]+": "+c[1].replace(/\.$/,"")+".");
   }else{
     const parole=Object.entries(frequenze(testo)).sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>x[0][0].toUpperCase()+x[0].slice(1));
-    box=parole.length?parole:["Foto","Leggi","Schema"];
+    box=parole;
     spiegazioni=frasi.slice(0,3);
   }
-  while(box.length<3)box.push(["Idea chiave","Esempio","Domanda"][box.length]);
-  while(spiegazioni.length<3)spiegazioni.push(["Guarda la foto della pagina.","Leggi il testo dalla foto.","Tocca Fai schema."][spiegazioni.length]);
+  // Solo contenuto vero: niente riempitivi. Se il testo è corto, meno box e meno frasi.
+  box=box.filter(Boolean).slice(0,3);
+  spiegazioni=spiegazioni.filter(Boolean).slice(0,3);
+  if(!box.length&&spiegazioni.length)box=[spiegazioni[0].split(/\s+/).slice(0,3).join(" ")];
   const rigaEsempio=righe.find(r=>/^esempio/i.test(r))||righe.find(r=>/\d/.test(r)&&/[=<>±]/.test(r))||frasi.find(f=>/\d/.test(f));
-  const esempio=rigaEsempio?rigaEsempio.replace(/^esempio\s*:\s*/i,""):(box[0]+" — guarda l’esempio nella foto.");
-  const domanda="Cosa indica "+box[0]+"?";
-  const risposta=spiegazioni[0];
+  const esempio=rigaEsempio?rigaEsempio.replace(/^esempio\s*:\s*/i,""):"";
+  const domanda=box[0]?("Cosa indica "+box[0]+"?"):"";
+  const risposta=spiegazioni[0]||"";
   return {titolo:(titolo||"Schema").replace(/^Schema\s*—\s*/,""),box:box.slice(0,3),frasi:spiegazioni.slice(0,3),esempio,domanda,risposta};
 }
 function htmlSchedaDSA(titolo,testo,id,avanti){
@@ -555,10 +557,10 @@ function htmlSchedaDSA(titolo,testo,id,avanti){
       <div class="box3">${d.box.map(b=>`<div>${esc(b)}</div>`).join("")}</div>
     </div>
     ${d.frasi.map(f=>`<p>${esc(f)}</p>`).join("")}
-    <p class="esempioDSA">Esempio: ${esc(d.esempio)}</p>
-    <p class="domandaDSA">Domanda: ${esc(d.domanda)}</p>
+    ${d.esempio?`<p class="esempioDSA">Esempio: ${esc(d.esempio)}</p>`:""}
+    ${d.domanda?`<p class="domandaDSA">Domanda: ${esc(d.domanda)}</p>
     <p class="rispostaDSA" id="risposta-${id}" style="display:none">Risposta: ${esc(d.risposta)}</p>
-    <button type="button" class="avantiDSA" onclick="mostraRispostaScheda('risposta-${id}',this)">Mostra risposta</button>
+    <button type="button" class="avantiDSA" onclick="mostraRispostaScheda('risposta-${id}',this)">Mostra risposta</button>`:""}
     <button type="button" class="avantiDSA" onclick="${avanti||"tornaHome()"}">Tocca AVANTI quando sei pronta</button>
   </div>`;
 }
@@ -592,9 +594,22 @@ function vaiAlloSchema(){
     if(el){el.scrollIntoView({behavior:"smooth",block:"center"});el.focus&&el.focus({preventScroll:true});}
   },80);
 }
-function faiSchema(i){
+async function faiSchema(i){
   const n=dati.note[i]; if(!n) return;
-  n.schema=schemaAutomatico(n.titolo,n.testo||"Foto della pagina da studiare");
+  if(!(n.testo||"").trim()&&(n.foto||[]).length){
+    schemaAperto=i; render();
+    const box=document.getElementById("schema-aperto");
+    if(box)box.innerHTML="<p style=\"font-size:28px\"><b>⏳ Leggo la foto…</b></p><p>Aspetta, non toccare altro. La prima volta ci vuole circa un minuto.</p><p id=\"ocrStato\"></p>";
+    vaiAlloSchema();
+    try{
+      const t=await ocrFoto(n.foto,n.materia,m=>{const b=document.getElementById("schema-aperto");if(b)b.innerHTML="<p style=\"font-size:28px\"><b>⏳ Leggo la foto…</b></p><p>"+esc(m)+"</p>";});
+      if(t&&t.trim()){n.testo=t.trim();preparaRiassuntoSchema(n);salva();vaiAlloSchema();return;}
+    }catch(e){}
+    if(box)box.innerHTML="<p><b>Non leggo bene questa foto.</b></p><p>Prova una foto più dritta, con più luce, oppure scrivi le frasi importanti con Modifica.</p>";
+    return;
+  }
+  if(!(n.testo||"").trim()){alert("Questa scheda è vuota: aggiungi la foto della pagina o scrivi le frasi importanti.");return;}
+  n.schema=schemaAutomatico(n.titolo,n.testo);
   if(!n.riassunto) n.riassunto=riassuntoAutomatico(n.testo);
   schemaAperto=i; salva(); vaiAlloSchema();
 }
@@ -603,25 +618,36 @@ function faiRiassunto(i){
   n.riassunto=riassuntoAutomatico(n.testo); schemaAperto=i; salva(); vaiAlloSchema();
 }
 async function mostraSchemaForm(){
-  const titolo=(document.getElementById("aTitolo")?.value||"").trim()||("Schema — "+materiaAppunti);
+  const titoloInput=(document.getElementById("aTitolo")?.value||"").trim();
   let testo=(document.getElementById("aTesto")?.value||"").trim();
   const box=document.getElementById("schema-form-box");
   if(!box) return;
-  if(!testo && fotoInAttesa.length){
+  if(!testo&&!fotoInAttesa.length){
+    box.style.display="none"; box.innerHTML="";
+    alert("Prima fai la foto della pagina da studiare, oppure scrivi le frasi importanti. Poi tocca Fai schema.");
+    const f=document.getElementById("fotoPaginaInput");
+    if(f)f.closest("label").scrollIntoView({behavior:"smooth",block:"center"});
+    return;
+  }
+  if(!testo&&fotoInAttesa.length){
     box.style.display="block";
-    box.innerHTML="<h3>🗺️ Schema — "+esc(materiaAppunti)+"</h3><p>🔎 Leggo la foto e preparo lo schema…</p>";
+    box.innerHTML="<p style=\"font-size:28px\"><b>⏳ Leggo la foto…</b></p><p>Aspetta, non toccare altro. La prima volta ci vuole circa un minuto.</p><p id=\"ocrStato\"></p>";
     vaiAlloSchema();
     try{
-      testo=await ocrFoto(fotoInAttesa,materiaAppunti);
+      testo=(await ocrFoto(fotoInAttesa,materiaAppunti,m=>{const e=document.getElementById("ocrStato");if(e)e.textContent=m;})||"").trim();
       const area=document.getElementById("aTesto");
       if(area&&testo) area.value=testo;
     }catch(e){ testo=""; }
+    if(!testo){
+      box.innerHTML="<p><b>Non leggo bene questa foto.</b></p><p>Prova una foto più dritta, con più luce, oppure scrivi le frasi importanti qui sopra. Poi tocca di nuovo Fai schema.</p>";
+      vaiAlloSchema(); return;
+    }
   }
-  const schema=testo?schemaAutomatico(titolo,testo)
-    : titolo+"\n  ├─ 📷 Foto della pagina: aggiungila qui sopra\n  ├─ 🔎 Tocca «Leggi testo dalla foto»\n  └─ 🗺️ Poi tocca di nuovo «Fai schema»";
-  const riassunto=testo?riassuntoAutomatico(testo):"";
+  const primaRiga=testo.split(/\n+/).map(r=>r.trim()).filter(Boolean)[0]||materiaAppunti;
+  const titolo=titoloInput||(primaRiga.length<=45?primaRiga:materiaAppunti);
+  const riassunto=riassuntoAutomatico(testo);
   box.style.display="block";
-  box.innerHTML=htmlSchedaDSA(titolo,testo||"Foto: aggiungi la pagina da studiare.\nLeggi: tocca Leggi testo dalla foto.\nSchema: tocca di nuovo Fai schema.","form","salvaAppunto()")
+  box.innerHTML=htmlSchedaDSA(titolo,testo,"form","salvaAppunto()")
     +(riassunto?"<h3>✨ Riassunto</h3><p>"+esc(riassunto).replace(/\n/g,"<br>")+"</p>":"")
     +"<p><b>Ora tocca «💾 Salva appunto»</b>: foto, riassunto e schema restano in "+esc(materiaAppunti)+".</p>";
   vaiAlloSchema();
@@ -629,6 +655,8 @@ async function mostraSchemaForm(){
 window.faiSchema=faiSchema; window.faiRiassunto=faiRiassunto; window.mostraSchemaForm=mostraSchemaForm;
 function anteprimaFoto(){
   const box=document.getElementById("aFotoAnteprima"); if(!box) return;
+  const st=document.getElementById("fotoStato");
+  if(st)st.innerHTML=fotoInAttesa.length?("<b>✅ Foto caricata ("+fotoInAttesa.length+"). Ora tocca «🗺️ Fai schema».</b>"):"";
   box.innerHTML=fotoInAttesa.map((src,i)=>
     `<span class="fotoBox"><img src="${src}" alt="Foto appunto ${i+1}" onclick="window.open(this.src)">
      <button class="danger" onclick="fotoInAttesa.splice(${i},1);anteprimaFoto()">🗑</button></span>`).join("");
@@ -662,45 +690,62 @@ function dettaAppunto(){
   r.onerror=()=>alert("Non ho capito. Riprova vicino al microfono.");
   r.start(); alert("🎤 Parla ora: detto io, tu parli. Frasi corte.");
 }
+function conTimeout(promessa,ms,messaggio){
+  return Promise.race([promessa,new Promise((_,no)=>setTimeout(()=>no(new Error(messaggio)),ms))]);
+}
 function caricaTesseract(){
   if(window.Tesseract) return Promise.resolve();
-  return new Promise((ok,no)=>{
-    const s=document.createElement("script");
-    s.src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
-    s.onload=ok; s.onerror=no; document.head.appendChild(s);
-  });
+  return conTimeout(new Promise((ok,no)=>{
+    const sc=document.createElement("script");
+    sc.src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
+    sc.onload=ok; sc.onerror=()=>no(new Error("lettore foto non caricato"));
+    document.head.appendChild(sc);
+  }),25000,"lettore foto lento");
 }
-async function ocrFoto(foto,materia){
+async function ocrFoto(foto,materia,onStato){
+  const stato=m=>{try{onStato&&onStato(m);}catch(e){}};
+  stato("Preparo il lettore foto… serve internet la prima volta.");
   await caricaTesseract();
   const lingua={Inglese:"eng",Francese:"fra",Spagnolo:"spa"}[materia]||"ita";
   let testo="";
-  for(const src of foto){
-    const r=await Tesseract.recognize(src,lingua);
+  for(let k=0;k<foto.length;k++){
+    stato("Leggo foto "+(k+1)+" di "+foto.length+"…");
+    const r=await conTimeout(
+      Tesseract.recognize(foto[k],lingua,{logger:m=>{
+        if(m&&m.status==="recognizing text")stato("Leggo foto "+(k+1)+" di "+foto.length+": "+Math.round((m.progress||0)*100)+"%");
+      }}),
+      90000,"lettura foto troppo lenta");
     testo+=(testo?"\n":"")+(r.data.text||"").trim();
   }
-  return testo.trim();
+  // Scarta righe senza lettere/numeri utili (OCR sporco)
+  const righe=testo.split(/\n+/).map(r=>r.trim()).filter(r=>(r.match(/[A-Za-zÀ-ÿ0-9]/g)||[]).length>=3);
+  const pulito=righe.join("\n").trim();
+  return (pulito.match(/[A-Za-zÀ-ÿ]/g)||[]).length>=10?pulito:"";
 }
 async function leggiFotoForm(){
   if(!fotoInAttesa.length) return alert("Prima aggiungi una foto della pagina.");
-  alert("🔎 Leggo la foto… ci vuole un po'. Serve internet la prima volta.");
+  const area=document.getElementById("aTesto");
+  if(!(area?.value||"").trim()){ await mostraSchemaForm(); return; }
+  const box=document.getElementById("schema-form-box");
+  if(box){box.style.display="block";box.innerHTML="<p style=\"font-size:28px\"><b>⏳ Leggo la foto…</b></p><p id=\"ocrStato\"></p>";vaiAlloSchema();}
   try{
-    const t=await ocrFoto(fotoInAttesa,materiaAppunti);
-    if(!t) return alert("Non sono riuscito a leggere la foto. Prova una foto più dritta e con più luce.");
-    const box=document.getElementById("aTesto");
-    box.value=(box.value?box.value.replace(/\s*$/,"")+"\n":"")+t;
-    alert("✅ Testo letto e messo negli appunti. Controllalo e salva.");
-  }catch(e){alert("Lettura foto non riuscita: serve internet. La foto resta salvata negli appunti.")}
+    const t=await ocrFoto(fotoInAttesa,materiaAppunti,m=>{const e=document.getElementById("ocrStato");if(e)e.textContent=m;});
+    if(!t){if(box)box.innerHTML="<p><b>Non leggo bene questa foto.</b></p><p>Prova una foto più dritta, con più luce.</p>";return;}
+    area.value=area.value.replace(/\s*$/,"")+"\n"+t;
+    await mostraSchemaForm();
+  }catch(e){if(box)box.innerHTML="<p><b>Lettura foto non riuscita.</b></p><p>Serve internet la prima volta. Riprova, oppure scrivi le frasi importanti. La foto resta qui.</p>";}
 }
 async function leggiFotoAppunto(i){
   const n=dati.note[i]; if(!n||!(n.foto||[]).length) return;
-  alert("🔎 Leggo la foto… ci vuole un po'. Serve internet la prima volta.");
+  schemaAperto=i; render(); vaiAlloSchema();
+  const box=document.getElementById("schema-aperto");
+  if(box)box.innerHTML="<p style=\"font-size:28px\"><b>⏳ Leggo la foto…</b></p><p>Aspetta, non toccare altro.</p>";
   try{
-    const t=await ocrFoto(n.foto,n.materia);
-    if(!t) return alert("Non sono riuscito a leggere la foto. Prova una foto più dritta e con più luce.");
+    const t=await ocrFoto(n.foto,n.materia,m=>{const b=document.getElementById("schema-aperto");if(b)b.innerHTML="<p style=\"font-size:28px\"><b>⏳ Leggo la foto…</b></p><p>"+esc(m)+"</p>";});
+    if(!t){const b=document.getElementById("schema-aperto");if(b)b.innerHTML="<p><b>Non leggo bene questa foto.</b></p><p>Prova una foto più dritta, con più luce, oppure scrivi le frasi importanti con Modifica.</p>";return;}
     n.testo=(n.testo?n.testo.replace(/\s*$/,"")+"\n":"")+t;
-    preparaRiassuntoSchema(n); salva();
-    alert("✅ Testo letto, riassunto e schema aggiornati.");
-  }catch(e){alert("Lettura foto non riuscita: serve internet. La foto resta salvata.")}
+    preparaRiassuntoSchema(n); schemaAperto=i; salva(); vaiAlloSchema();
+  }catch(e){const b=document.getElementById("schema-aperto");if(b)b.innerHTML="<p><b>Lettura foto non riuscita.</b></p><p>Serve internet la prima volta. Riprova «Leggi foto», oppure scrivi le frasi importanti con Modifica.</p>";}
 }
 function Appunti(){
   const materie=MATERIE.filter(m=>m[0]!=="Altro");
@@ -722,7 +767,7 @@ function Appunti(){
     <label class="fileBtn" style="background:#d97706;color:#fff;font-size:26px;padding:20px 26px">📷 Foto della pagina da studiare <input id="fotoPaginaInput" type="file" accept="image/*" multiple hidden onchange="aggiungiFoto(this)"></label>
     <button onclick="leggiFotoForm()">🔎 Leggi testo dalla foto</button>
     <button type="button" class="primary" style="font-size:28px;padding:20px 28px;background:#1565c0" onclick="mostraSchemaForm()">🗺️ Fai schema</button>
-    <div id="aFotoAnteprima"></div>
+    <p id="fotoStato" style="font-size:24px"></p><div id="aFotoAnteprima"></div>
     <div id="schema-form-box" class="schema aperto" tabindex="-1" style="display:none"></div>
     <button class="primary" onclick="salvaAppunto()">${inModifica?"💾 Salva modifiche":"💾 Salva appunto"}</button>
     ${inModifica?`<button onclick="modificaNota=-1;fotoInAttesa=[];render()">Annulla</button>`:""}
@@ -734,7 +779,7 @@ function Appunti(){
     <div class="item" style="background:${colore(n.materia)}">
       <b style="font-size:28px">${esc(n.titolo)}</b>
       ${(n.foto||[]).map(src=>`<span class="fotoBox"><img src="${src}" alt="Foto pagina ${esc(n.titolo)}" onclick="window.open(this.src)"></span>`).join("")}
-      <div class="schema aperto" id="schema-aperto" tabindex="-1">${htmlSchedaDSA(n.titolo,n.testo||"Foto della pagina da studiare","nota-"+i,"avantiNota("+i+")")}</div>
+      <div class="schema aperto" id="schema-aperto" tabindex="-1">${(n.testo||"").trim()?htmlSchedaDSA(n.titolo,n.testo,"nota-"+i,"avantiNota("+i+")"):`<p><b>Foto salvata.</b> Tocca «🔎 Leggi foto»: leggo la pagina e faccio lo schema vero.</p>`}</div>
       <button title="Ascolta con la pronuncia giusta" onclick="parlaNota(${i})">🔊 Ascolta</button>
       ${(n.foto||[]).length?`<button onclick="leggiFotoAppunto(${i})">🔎 Leggi foto</button>`:""}
       <button onclick="modificaNota=${i};fotoInAttesa=[...(dati.note[${i}].foto||[])];render();window.scrollTo(0,0)">✏️ Modifica</button>
