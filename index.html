@@ -342,7 +342,8 @@ function render(){
   }
 }
 function apriMateria(m){
-  materiaAppunti=m; modificaNota=-1; fotoInAttesa=[]; schemaAperto=-1; pulisciForm=true; vista="materia"; render();
+  if(m!==materiaAppunti){fotoPerMateria[materiaAppunti]=fotoInAttesa;fotoInAttesa=fotoPerMateria[m]||[];schemaFormHTML="";}
+  materiaAppunti=m; modificaNota=-1; schemaAperto=-1; pulisciForm=true; vista="materia"; render();
   window.scrollTo(0,0);
 }
 function tornaHome(){ vista="home"; render(); window.scrollTo(0,0); }
@@ -471,6 +472,21 @@ function valuta(sapeva){
    A casa, per ogni materia: unisce gli appunti e RicordaFacile prepara
    un riassunto semplice e uno schema, da ascoltare anche con la pronuncia giusta. */
 let materiaAppunti="Italiano", fotoInAttesa=[], modificaNota=-1, schemaAperto=-1;
+let ocrInCorso=false, schemaFormHTML="", fotoInCaricamento=0;
+const fotoPerMateria={};
+function setSchemaBox(html){
+  schemaFormHTML=html||"";
+  const b=document.getElementById("schema-form-box");
+  if(b){b.style.display=schemaFormHTML?"block":"none";b.innerHTML=schemaFormHTML;}
+}
+function setOcrInCorso(v){
+  ocrInCorso=v;
+  ["btnFaiSchema","btnLeggiFoto"].forEach(id=>{
+    const b=document.getElementById(id); if(!b)return;
+    b.disabled=v;
+    b.textContent=v?"⏳ Leggo la foto…":(id==="btnFaiSchema"?"🗺️ Fai schema":"🔎 Leggi testo dalla foto");
+  });
+}
 const STOPWORDS=new Set("il lo la i gli le di a da in con su per tra fra che e è sono ho hai ha abbiamo avete hanno una uno un del dello della dei degli delle nel nello nella nei negli nelle sul sullo sulla sui sugli sulle questo questa questi queste quello quella quelli quelle cosa cose come quando dove perché anche ma se non più molto poco tutto tutti tutta tutte essere avere fare può possono deve devono viene vengono stato stata stati viene ogni altro altra altri altre mio mia suo sua loro noi voi lui lei io tu".split(" "));
 function paroleUtili(testo){
   return (String(testo||"").toLowerCase().match(/[a-zà-ÿ]{4,}/g)||[]).filter(w=>!STOPWORDS.has(w));
@@ -618,38 +634,43 @@ function faiRiassunto(i){
   n.riassunto=riassuntoAutomatico(n.testo); schemaAperto=i; salva(); vaiAlloSchema();
 }
 async function mostraSchemaForm(){
+  if(ocrInCorso) return;
   const titoloInput=(document.getElementById("aTitolo")?.value||"").trim();
   let testo=(document.getElementById("aTesto")?.value||"").trim();
-  const box=document.getElementById("schema-form-box");
-  if(!box) return;
+  if(fotoInCaricamento>0){
+    setSchemaBox("<p style=\"font-size:28px\"><b>⏳ Carico la foto…</b></p><p>Aspetta un attimo.</p>");
+    vaiAlloSchema();
+    for(let i=0;i<50&&fotoInCaricamento>0;i++) await new Promise(r=>setTimeout(r,200));
+    testo=(document.getElementById("aTesto")?.value||"").trim();
+  }
   if(!testo&&!fotoInAttesa.length){
-    box.style.display="none"; box.innerHTML="";
-    alert("Prima fai la foto della pagina da studiare, oppure scrivi le frasi importanti. Poi tocca Fai schema.");
+    setSchemaBox("<p style=\"font-size:28px\"><b>📷 Prima la foto</b></p><p>Tocca il bottone arancione «Foto della pagina da studiare», scegli la foto, poi tocca «🗺️ Fai schema».</p>");
+    vaiAlloSchema();
     const f=document.getElementById("fotoPaginaInput");
     if(f)f.closest("label").scrollIntoView({behavior:"smooth",block:"center"});
     return;
   }
   if(!testo&&fotoInAttesa.length){
-    box.style.display="block";
-    box.innerHTML="<p style=\"font-size:28px\"><b>⏳ Leggo la foto…</b></p><p>Aspetta, non toccare altro. La prima volta ci vuole circa un minuto.</p><p id=\"ocrStato\"></p>";
+    setOcrInCorso(true);
+    setSchemaBox("<p style=\"font-size:28px\"><b>⏳ Leggo la foto…</b></p><p>Aspetta, non toccare altro. La prima volta ci vuole circa un minuto.</p><p id=\"ocrStato\"></p>");
     vaiAlloSchema();
     try{
       testo=(await ocrFoto(fotoInAttesa,materiaAppunti,m=>{const e=document.getElementById("ocrStato");if(e)e.textContent=m;})||"").trim();
       const area=document.getElementById("aTesto");
       if(area&&testo) area.value=testo;
     }catch(e){ testo=""; }
+    setOcrInCorso(false);
     if(!testo){
-      box.innerHTML="<p><b>Non leggo bene questa foto.</b></p><p>Prova una foto più dritta, con più luce, oppure scrivi le frasi importanti qui sopra. Poi tocca di nuovo Fai schema.</p>";
+      setSchemaBox("<p><b>Non leggo bene questa foto.</b></p><p>Prova una foto più dritta, con più luce, oppure scrivi le frasi importanti qui sopra. Poi tocca di nuovo Fai schema.</p>");
       vaiAlloSchema(); return;
     }
   }
   const primaRiga=testo.split(/\n+/).map(r=>r.trim()).filter(Boolean)[0]||materiaAppunti;
   const titolo=titoloInput||(primaRiga.length<=45?primaRiga:materiaAppunti);
   const riassunto=riassuntoAutomatico(testo);
-  box.style.display="block";
-  box.innerHTML=htmlSchedaDSA(titolo,testo,"form","salvaAppunto()")
+  setSchemaBox(htmlSchedaDSA(titolo,testo,"form","salvaAppunto()")
     +(riassunto?"<h3>✨ Riassunto</h3><p>"+esc(riassunto).replace(/\n/g,"<br>")+"</p>":"")
-    +"<p><b>Ora tocca «💾 Salva appunto»</b>: foto, riassunto e schema restano in "+esc(materiaAppunti)+".</p>";
+    +"<p><b>Ora tocca «💾 Salva appunto»</b>: foto, riassunto e schema restano in "+esc(materiaAppunti)+".</p>");
   vaiAlloSchema();
 }
 window.faiSchema=faiSchema; window.faiRiassunto=faiRiassunto; window.mostraSchemaForm=mostraSchemaForm;
@@ -662,21 +683,36 @@ function anteprimaFoto(){
      <button class="danger" onclick="fotoInAttesa.splice(${i},1);anteprimaFoto()">🗑</button></span>`).join("");
 }
 function aggiungiFoto(input){
-  [...input.files].forEach(file=>{
-    if(!file.type.startsWith("image/")){alert("Questo file non è una foto: "+file.name);return;}
+  const files=[...input.files];
+  input.value="";
+  files.forEach(file=>{
+    const nome=(file.name||"").toLowerCase();
+    if(file.type&&!file.type.startsWith("image/")&&!/\.(jpe?g|png|webp|gif|heic|heif)$/.test(nome)){
+      alert("Questo file non è una foto: "+file.name);return;
+    }
+    fotoInCaricamento++;
+    const st=document.getElementById("fotoStato");
+    if(st)st.innerHTML="<b>⏳ Carico la foto…</b>";
     const url=URL.createObjectURL(file), img=new Image();
     img.onload=()=>{
-      const scala=Math.min(1,1280/Math.max(img.width,img.height));
-      const c=document.createElement("canvas");
-      c.width=Math.round(img.width*scala); c.height=Math.round(img.height*scala);
-      c.getContext("2d").drawImage(img,0,0,c.width,c.height);
-      fotoInAttesa.push(c.toDataURL("image/jpeg",0.72));
-      URL.revokeObjectURL(url); anteprimaFoto();
+      try{
+        const scala=Math.min(1,1600/Math.max(img.width,img.height));
+        const c=document.createElement("canvas");
+        c.width=Math.round(img.width*scala); c.height=Math.round(img.height*scala);
+        c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+        fotoInAttesa.push(c.toDataURL("image/jpeg",0.85));
+        fotoPerMateria[materiaAppunti]=fotoInAttesa;
+      }catch(e){alert("Non riesco a preparare questa foto. Prova uno screenshot della pagina.");}
+      fotoInCaricamento--; URL.revokeObjectURL(url); anteprimaFoto();
     };
-    img.onerror=()=>{URL.revokeObjectURL(url);alert("Non riesco ad aprire questa foto. Prova un'altra foto o uno screenshot della pagina.");};
+    img.onerror=()=>{
+      fotoInCaricamento--; URL.revokeObjectURL(url); anteprimaFoto();
+      alert(/\.(heic|heif)$/.test(nome)
+        ? "Questa foto HEIC non si apre in questo browser. Fai uno screenshot della pagina e carica quello."
+        : "Non riesco ad aprire questa foto. Prova un'altra foto o uno screenshot della pagina.");
+    };
     img.src=url;
   });
-  input.value="";
 }
 function dettaAppunto(){
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -710,11 +746,19 @@ async function ocrFoto(foto,materia,onStato){
   let testo="";
   for(let k=0;k<foto.length;k++){
     stato("Leggo foto "+(k+1)+" di "+foto.length+"…");
+    const fasi={"loading tesseract core":"Preparo il lettore foto","initializing tesseract":"Preparo il lettore foto",
+      "loading language traineddata":"Scarico la lingua (solo la prima volta)","initializing api":"Quasi pronto","recognizing text":"Leggo foto"};
     const r=await conTimeout(
-      Tesseract.recognize(foto[k],lingua,{logger:m=>{
-        if(m&&m.status==="recognizing text")stato("Leggo foto "+(k+1)+" di "+foto.length+": "+Math.round((m.progress||0)*100)+"%");
-      }}),
-      90000,"lettura foto troppo lenta");
+      Tesseract.recognize(foto[k],lingua,{
+        workerPath:"https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/worker.min.js",
+        corePath:"https://cdn.jsdelivr.net/npm/tesseract.js-core@5",
+        langPath:"https://cdn.jsdelivr.net/npm/@tesseract.js-data/"+lingua+"/4.0.0_best_int",
+        cacheMethod:"write",
+        logger:m=>{
+          const fase=fasi[m&&m.status]||"Leggo foto";
+          stato(fase+" "+(k+1)+" di "+foto.length+": "+Math.round((m&&m.progress||0)*100)+"%");
+        }}),
+      120000,"lettura foto troppo lenta");
     testo+=(testo?"\n":"")+(r.data.text||"").trim();
   }
   // Scarta righe senza lettere/numeri utili (OCR sporco)
@@ -723,17 +767,25 @@ async function ocrFoto(foto,materia,onStato){
   return (pulito.match(/[A-Za-zÀ-ÿ]/g)||[]).length>=10?pulito:"";
 }
 async function leggiFotoForm(){
-  if(!fotoInAttesa.length) return alert("Prima aggiungi una foto della pagina.");
-  const area=document.getElementById("aTesto");
-  if(!(area?.value||"").trim()){ await mostraSchemaForm(); return; }
-  const box=document.getElementById("schema-form-box");
-  if(box){box.style.display="block";box.innerHTML="<p style=\"font-size:28px\"><b>⏳ Leggo la foto…</b></p><p id=\"ocrStato\"></p>";vaiAlloSchema();}
+  if(ocrInCorso) return;
+  for(let i=0;i<50&&fotoInCaricamento>0;i++) await new Promise(r=>setTimeout(r,200));
+  if(!fotoInAttesa.length){
+    setSchemaBox("<p style=\"font-size:28px\"><b>📷 Prima la foto</b></p><p>Tocca il bottone arancione «Foto della pagina da studiare» e scegli la foto.</p>");
+    vaiAlloSchema(); return;
+  }
+  const area0=document.getElementById("aTesto");
+  if(!(area0?.value||"").trim()){ await mostraSchemaForm(); return; }
+  setOcrInCorso(true);
+  setSchemaBox("<p style=\"font-size:28px\"><b>⏳ Leggo la foto…</b></p><p id=\"ocrStato\"></p>");
+  vaiAlloSchema();
   try{
     const t=await ocrFoto(fotoInAttesa,materiaAppunti,m=>{const e=document.getElementById("ocrStato");if(e)e.textContent=m;});
-    if(!t){if(box)box.innerHTML="<p><b>Non leggo bene questa foto.</b></p><p>Prova una foto più dritta, con più luce.</p>";return;}
-    area.value=area.value.replace(/\s*$/,"")+"\n"+t;
+    setOcrInCorso(false);
+    if(!t){setSchemaBox("<p><b>Non leggo bene questa foto.</b></p><p>Prova una foto più dritta, con più luce.</p>");return;}
+    const area=document.getElementById("aTesto");
+    if(area)area.value=area.value.replace(/\s*$/,"")+"\n"+t;
     await mostraSchemaForm();
-  }catch(e){if(box)box.innerHTML="<p><b>Lettura foto non riuscita.</b></p><p>Serve internet la prima volta. Riprova, oppure scrivi le frasi importanti. La foto resta qui.</p>";}
+  }catch(e){setOcrInCorso(false);setSchemaBox("<p><b>Lettura foto non riuscita.</b></p><p>Serve internet la prima volta. Riprova, oppure scrivi le frasi importanti. La foto resta qui.</p>");}
 }
 async function leggiFotoAppunto(i){
   const n=dati.note[i]; if(!n||!(n.foto||[]).length) return;
@@ -765,10 +817,10 @@ function Appunti(){
     <textarea id="aTesto" placeholder="Scrivi poco per riga. Frasi corte.&#10;Esempio:&#10;Forza: spinta o trazione&#10;Massa: quantità di materia">${inModifica?esc(inModifica.testo):""}</textarea><br>
     <button onclick="dettaAppunto()">🎤 Detta</button>
     <label class="fileBtn" style="background:#d97706;color:#fff;font-size:26px;padding:20px 26px">📷 Foto della pagina da studiare <input id="fotoPaginaInput" type="file" accept="image/*" multiple hidden onchange="aggiungiFoto(this)"></label>
-    <button onclick="leggiFotoForm()">🔎 Leggi testo dalla foto</button>
-    <button type="button" class="primary" style="font-size:28px;padding:20px 28px;background:#1565c0" onclick="mostraSchemaForm()">🗺️ Fai schema</button>
+    <button type="button" id="btnLeggiFoto" ${ocrInCorso?"disabled":""} onclick="leggiFotoForm()">${ocrInCorso?"⏳ Leggo la foto…":"🔎 Leggi testo dalla foto"}</button>
+    <button type="button" id="btnFaiSchema" class="primary" style="font-size:28px;padding:20px 28px;background:#1565c0" ${ocrInCorso?"disabled":""} onclick="mostraSchemaForm()">${ocrInCorso?"⏳ Leggo la foto…":"🗺️ Fai schema"}</button>
     <p id="fotoStato" style="font-size:24px"></p><div id="aFotoAnteprima"></div>
-    <div id="schema-form-box" class="schema aperto" tabindex="-1" style="display:none"></div>
+    <div id="schema-form-box" class="schema aperto" tabindex="-1" style="display:${schemaFormHTML?"block":"none"}">${schemaFormHTML}</div>
     <button class="primary" onclick="salvaAppunto()">${inModifica?"💾 Salva modifiche":"💾 Salva appunto"}</button>
     ${inModifica?`<button onclick="modificaNota=-1;fotoInAttesa=[];render()">Annulla</button>`:""}
   </section>
@@ -800,7 +852,7 @@ function salvaAppunto(){
   preparaRiassuntoSchema(appunto);
   if(modificaNota>=0) dati.note[modificaNota]=appunto;
   else dati.note.unshift(appunto);
-  modificaNota=-1; fotoInAttesa=[]; pulisciForm=true; salva();
+  modificaNota=-1; fotoInAttesa=[]; fotoPerMateria[materiaAppunti]=[]; schemaFormHTML=""; pulisciForm=true; salva();
   alert("💾 Appunto salvato in "+materiaAppunti+", con riassunto e schema.");
 }
 function unisciAppunti(tutti){
@@ -816,7 +868,7 @@ function unisciAppunti(tutti){
     data:oggiISO(),foto:scelti.flatMap(n=>n.foto||[])};
   preparaRiassuntoSchema(unito);
   [...indici].sort((a,b)=>b-a).forEach(i=>dati.note.splice(i,1));
-  dati.note.unshift(unito); modificaNota=-1; fotoInAttesa=[]; salva();
+  dati.note.unshift(unito); modificaNota=-1; fotoInAttesa=[]; fotoPerMateria[materiaAppunti]=[]; schemaFormHTML=""; salva();
   alert("🧩 Appunti uniti! Riassunto e schema sono pronti qui sotto.");
 }
 function Timer(){
@@ -1079,7 +1131,8 @@ async function rfStart(code){
     onValue(rfRef,s=>{
       const v=s.val();if(!v||!v.json||v.origine===RF_CLIENT||(v.aggiornato||0)<=rfUltimo)return;
       rfUltimo=v.aggiornato;
-      try{dati=JSON.parse(v.json);rfNormalizza();localStorage.setItem("ricordafacile",JSON.stringify(dati));render();
+      try{dati=JSON.parse(v.json);rfNormalizza();localStorage.setItem("ricordafacile",JSON.stringify(dati));
+        if(!ocrInCorso&&!fotoInAttesa.length&&!schemaFormHTML)render();
         rfStato("☁️ Aggiornato in tempo reale");}catch(e){}
     });
     rfStato("☁️ Sincronizzato in tempo reale");
