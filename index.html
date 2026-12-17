@@ -105,8 +105,8 @@ nav button.active{background:var(--accent);color:#fff}
   <p class="esempioDSA">Esempio: y = 2x + 1</p>
   <p class="domandaDSA">Domanda: Cosa indica la lettera m?</p>
   <p class="rispostaDSA" id="scheda-risposta" style="display:none">Risposta: L’inclinazione della retta.</p>
-  <button class="avantiDSA" type="button" onclick="document.getElementById('scheda-risposta').style.display='block'">Mostra risposta</button>
-  <button class="avantiDSA" type="button" data-materia="Matematica">Tocca AVANTI quando sei pronta</button>
+  <button class="avantiDSA" type="button" onclick="mostraRispostaScheda('scheda-risposta',this)">Mostra risposta</button>
+  <button class="avantiDSA" type="button" onclick="vaiMaterie()">Tocca AVANTI quando sei pronta</button>
 </section>
 
 <div id="rf-gate" style="display:none;position:fixed;inset:0;background:#fff8e7;z-index:50;padding:40px 20px;text-align:center">
@@ -114,7 +114,8 @@ nav button.active{background:var(--accent);color:#fff}
   <p style="font-size:24px">Codice famiglia<br>Inseriscilo una volta sola.</p>
   <input id="rf-code" type="password" placeholder="Codice famiglia" style="font-size:24px;padding:16px;width:min(420px,90%)"><br>
   <button class="primary" style="font-size:24px;padding:16px 32px" onclick="rfEntra()">Entra</button><br>
-  <button style="font-size:20px" onclick="rfOffline()">Usa senza sincronizzazione</button>
+  <button class="primary" style="font-size:24px;padding:16px 32px;background:#2e7d32" onclick="rfOffline()">▶ Usa subito senza codice</button>
+  <p class="small">Senza codice funziona lo stesso su questo computer.<br>Il codice serve solo per vedere gli stessi dati su Mac e Windows.</p>
 </div>
 <nav id="tabs"></nav>
 <main id="app"></main>
@@ -161,7 +162,7 @@ if(!dati.precaricati20261217){
   dati.precaricati20261217=true;
   localStorage.setItem("ricordafacile",JSON.stringify(dati));
 }
-let tab="Oggi", mostraRisposta=false, timerId=null, secondi=25*60;
+let tab="Oggi", mostraRisposta=false, timerId=null, secondi=25*60, pulisciForm=false;
 
 function salva(){localStorage.setItem("ricordafacile",JSON.stringify(dati));render()}
 /* ===== Pronuncia nella lingua giusta =====
@@ -225,7 +226,7 @@ function vocePer(lang){
       || null;
 }
 function pronunciaSegmenti(segmenti){
-  if(!("speechSynthesis" in window))return alert("Questo browser non ha la voce. Prova Chrome o Edge.");
+  if(!("speechSynthesis" in window)||typeof SpeechSynthesisUtterance==="undefined")return alert("Questo browser non ha la voce. Prova Chrome o Edge.");
   speechSynthesis.cancel();
   for(const seg of segmenti){
     if(!seg.testo.trim())continue;
@@ -320,50 +321,43 @@ function Premi(){
 }
 const TABS=["Oggi","Appunti","Compiti","Agenda","Ripasso","Da didUP","Timer","Premi","Impostazioni"];
 function render(){
-  if(tab!=="Appunti"){
-    const home=document.getElementById("materie-terza-liceo");
-    const scheda=document.getElementById("scheda-dsa");
-    if(home)home.style.display="";
-    if(scheda)scheda.style.display="";
-  }
+  const inHome=(tab==="Oggi");
+  ["benvenuta","materie-terza-liceo","scheda-dsa"].forEach(id=>{
+    const el=document.getElementById(id); if(el)el.style.display=inHome?"":"none";
+  });
+  document.querySelectorAll(".topNav button").forEach((b,i)=>{
+    b.classList.toggle("active",(i===0&&inHome)||(i===1&&tab==="Appunti"));
+  });
+  const titoloPrima=pulisciForm?"":document.getElementById("aTitolo")?.value;
+  const testoPrima=pulisciForm?"":document.getElementById("aTesto")?.value;
+  pulisciForm=false;
   document.documentElement.style.setProperty("--fs",dati.impostazioni.fs+"px");
   document.documentElement.style.setProperty("--bg",dati.impostazioni.sfondo);
   document.getElementById("tabs").innerHTML=TABS.map(t=>
     `<button class="${t===tab?"active":""}" onclick="tab='${t}';mostraRisposta=false;render()">${t}</button>`).join("");
   ({Oggi,Appunti,Agenda,Compiti,Ripasso,"Da didUP":DaDidUP,Timer,Premi,Impostazioni}[tab])();
+  if(tab==="Appunti"&&modificaNota<0){
+    const t=document.getElementById("aTitolo"),x=document.getElementById("aTesto");
+    if(t&&titoloPrima)t.value=titoloPrima;
+    if(x&&testoPrima)x.value=testoPrima;
+  }
 }
 function apriMateria(m){
-  materiaAppunti=m; modificaNota=-1; fotoInAttesa=[]; schemaAperto=-1; tab="Appunti"; render();
-  const home=document.getElementById("materie-terza-liceo");
-  const scheda=document.getElementById("scheda-dsa");
-  const benvenuta=document.getElementById("benvenuta");
-  if(home)home.style.display="none";
-  if(scheda)scheda.style.display="none";
-  if(benvenuta)benvenuta.style.display="none";
+  materiaAppunti=m; modificaNota=-1; fotoInAttesa=[]; schemaAperto=-1; pulisciForm=true; tab="Appunti"; render();
   window.scrollTo(0,0);
 }
-function tornaHome(){
-  const home=document.getElementById("materie-terza-liceo");
-  const scheda=document.getElementById("scheda-dsa");
-  const benvenuta=document.getElementById("benvenuta");
-  if(home)home.style.display="";
-  if(scheda)scheda.style.display="";
-  if(benvenuta)benvenuta.style.display="";
-  tab="Oggi"; render(); window.scrollTo(0,0);
-}
+function tornaHome(){ tab="Oggi"; render(); window.scrollTo(0,0); }
 window.apriMateria=apriMateria;
 window.tornaHome=tornaHome;
 function vaiMaterie(){
-  const home=document.getElementById("materie-terza-liceo");
-  const scheda=document.getElementById("scheda-dsa");
-  const benvenuta=document.getElementById("benvenuta");
-  if(home)home.style.display=""; if(scheda)scheda.style.display=""; if(benvenuta)benvenuta.style.display="";
   tab="Oggi"; render();
-  setTimeout(()=>home&&home.scrollIntoView({behavior:"smooth",block:"start"}),60);
+  const home=document.getElementById("materie-terza-liceo");
+  if(home)home.scrollIntoView({behavior:"smooth",block:"start"});
 }
 function apriCaricaFoto(){
   apriMateria(materiaAppunti||"Fisica");
-  setTimeout(()=>{const f=document.getElementById("fotoPaginaInput"); if(f)f.click();},250);
+  const f=document.getElementById("fotoPaginaInput");
+  if(f)f.click(); /* sincrono: resta dentro il tocco dell'utente, il selettore foto si apre */
 }
 window.vaiMaterie=vaiMaterie; window.apriCaricaFoto=apriCaricaFoto;
 document.querySelectorAll("[data-materia]").forEach(b=>{
@@ -379,7 +373,7 @@ function Oggi(){
   <section class="card"><h2>☀️ Oggi — ${fmt(o)}</h2>
     <p><b>${compiti.length}</b> compiti vicini · <b>${eventi.length}</b> verifiche/interrogazioni in 7 giorni · <b>${schede.length}</b> schede da ripassare</p>
     <button class="primary" onclick="leggiOggi()">🔊 Ascolta tutto</button>
-    <button onclick="speechSynthesis.cancel()">⏹ Ferma voce</button> <button class="primary" onclick="tab='Appunti';render()">📒 Appunti per materia</button> <button onclick="tab='Premi';render()">🏅 Medaglie: ${BADGE.filter(b=>b[4](dati)).length}/${BADGE.length}</button></section>
+    <button onclick="speechSynthesis.cancel()">⏹ Ferma voce</button> <button class="primary" onclick="apriMateria(materiaAppunti)">📒 Appunti per materia</button> <button onclick="tab='Premi';render()">🏅 Medaglie: ${BADGE.filter(b=>b[4](dati)).length}/${BADGE.length}</button></section>
   <section class="card"><h2>📚 Da fare</h2>${compiti.length?compiti.map(c=>itemCompito(c)).join(""):"<p>Niente da fare. Brava! 🎉</p>"}</section>
   <section class="card"><h2>📅 Prossime verifiche e interrogazioni</h2>
     ${eventi.length?eventi.map(e=>`<div class="item" style="background:${colore(e.materia)}">${rigaMateria(e.materia)} <b>${esc(e.tipo)}</b> — ${esc(e.testo)}<br><span class="small">${fmt(e.data)}</span></div>`).join(""):"<p>Nessuna nei prossimi 7 giorni.</p>"}</section>`;
@@ -567,11 +561,30 @@ function htmlSchedaDSA(titolo,testo,id,avanti){
     <p class="esempioDSA">Esempio: ${esc(d.esempio)}</p>
     <p class="domandaDSA">Domanda: ${esc(d.domanda)}</p>
     <p class="rispostaDSA" id="risposta-${id}" style="display:none">Risposta: ${esc(d.risposta)}</p>
-    <button type="button" class="avantiDSA" onclick="document.getElementById('risposta-${id}').style.display='block'">Mostra risposta</button>
+    <button type="button" class="avantiDSA" onclick="mostraRispostaScheda('risposta-${id}',this)">Mostra risposta</button>
     <button type="button" class="avantiDSA" onclick="${avanti||"tornaHome()"}">Tocca AVANTI quando sei pronta</button>
   </div>`;
 }
 window.htmlSchedaDSA=htmlSchedaDSA;
+function mostraRispostaScheda(id,btn){
+  const el=document.getElementById(id); if(!el)return;
+  const aperta=el.style.display!=="none";
+  el.style.display=aperta?"none":"block";
+  if(btn)btn.textContent=aperta?"Mostra risposta":"Nascondi risposta";
+}
+window.mostraRispostaScheda=mostraRispostaScheda;
+function avantiNota(i){
+  const n=dati.note[i];
+  const prossima=dati.note.findIndex((x,j)=>j>i&&x.materia===(n?n.materia:materiaAppunti));
+  if(prossima>=0){schemaAperto=prossima;render();vaiAlloSchema();}
+  else vaiMaterie();
+}
+window.avantiNota=avantiNota;
+function avantiGuida(){
+  const f=document.getElementById("fotoPaginaInput");
+  if(f){f.closest("label").scrollIntoView({behavior:"smooth",block:"center"});}
+}
+window.avantiGuida=avantiGuida;
 function preparaRiassuntoSchema(n){
   n.riassunto=riassuntoAutomatico(n.testo);
   n.schema=schemaAutomatico(n.titolo,n.testo);
@@ -611,7 +624,7 @@ async function mostraSchemaForm(){
     : titolo+"\n  ├─ 📷 Foto della pagina: aggiungila qui sopra\n  ├─ 🔎 Tocca «Leggi testo dalla foto»\n  └─ 🗺️ Poi tocca di nuovo «Fai schema»";
   const riassunto=testo?riassuntoAutomatico(testo):"";
   box.style.display="block";
-  box.innerHTML=htmlSchedaDSA(titolo,testo||"Foto: aggiungi la pagina da studiare.\nLeggi: tocca Leggi testo dalla foto.\nSchema: tocca di nuovo Fai schema.","form","document.getElementById('schema-form-box').scrollIntoView({behavior:'smooth'})")
+  box.innerHTML=htmlSchedaDSA(titolo,testo||"Foto: aggiungi la pagina da studiare.\nLeggi: tocca Leggi testo dalla foto.\nSchema: tocca di nuovo Fai schema.","form","salvaAppunto()")
     +(riassunto?"<h3>✨ Riassunto</h3><p>"+esc(riassunto).replace(/\n/g,"<br>")+"</p>":"")
     +"<p><b>Ora tocca «💾 Salva appunto»</b>: foto, riassunto e schema restano in "+esc(materiaAppunti)+".</p>";
   vaiAlloSchema();
@@ -625,7 +638,7 @@ function anteprimaFoto(){
 }
 function aggiungiFoto(input){
   [...input.files].forEach(file=>{
-    if(!file.type.startsWith("image/")) return;
+    if(!file.type.startsWith("image/")){alert("Questo file non è una foto: "+file.name);return;}
     const url=URL.createObjectURL(file), img=new Image();
     img.onload=()=>{
       const scala=Math.min(1,1280/Math.max(img.width,img.height));
@@ -635,6 +648,7 @@ function aggiungiFoto(input){
       fotoInAttesa.push(c.toDataURL("image/jpeg",0.72));
       URL.revokeObjectURL(url); anteprimaFoto();
     };
+    img.onerror=()=>{URL.revokeObjectURL(url);alert("Non riesco ad aprire questa foto. Prova un'altra foto o uno screenshot della pagina.");};
     img.src=url;
   });
   input.value="";
@@ -697,26 +711,23 @@ function Appunti(){
   const inModifica=modificaNota>=0?dati.note[modificaNota]:null;
   app.innerHTML=`
   <section class="card"><button class="primary" style="font-size:26px;padding:18px 30px" onclick="tornaHome()">🏠 Torna alla Home</button>
-  <h2>📒 Appunti — materie di terza liceo</h2>
-    <p>A scuola: scrivi, detta o fai la foto della pagina.<br>
-       A casa: unisci gli appunti e RicordaFacile fa <b>riassunto</b> e <b>schema</b>.</p>
-    <div class="materieGrid">${materie.map(m=>{
-      const quanti=dati.note.filter(n=>n.materia===m[0]).length;
-      return `<button class="materiaBtn ${m[0]===materiaAppunti?"active":""}" style="background:${m[1]}"
-        onclick="materiaAppunti='${m[0]}';modificaNota=-1;fotoInAttesa=[];render()">${m[2]} ${m[0]}<br><span class="small">${quanti} appunti</span></button>`;
-    }).join("")}</div></section>
+  <button style="font-size:26px;padding:18px 30px" onclick="vaiMaterie()">📚 Cambia materia</button>
+  <h2 style="font-size:36px">${icona(materiaAppunti)} ${esc(materiaAppunti)}</h2>
+    <p>1. Fai la <b>foto della pagina</b> da studiare.<br>
+       2. Tocca <b>Leggi testo dalla foto</b>.<br>
+       3. Tocca <b>Fai schema</b>. Una scheda alla volta.</p></section>
   <section class="card" style="border-top:14px solid ${colore(materiaAppunti)}">
     <h2>${icona(materiaAppunti)} ${inModifica?"Modifica appunto":"Nuovo appunto"} — ${esc(materiaAppunti)}</h2>
     <input id="aTitolo" placeholder="Titolo breve, es. Lezione di oggi" size="30"
       value="${inModifica?esc(inModifica.titolo):""}"><br>
     <textarea id="aTesto" placeholder="Scrivi poco per riga. Frasi corte.&#10;Esempio:&#10;Forza: spinta o trazione&#10;Massa: quantità di materia">${inModifica?esc(inModifica.testo):""}</textarea><br>
     <button onclick="dettaAppunto()">🎤 Detta</button>
-    <label class="fileBtn" style="background:#d97706;color:#fff;font-size:26px;padding:20px 26px">📷 Foto della pagina da studiare <input id="fotoPaginaInput" type="file" accept="image/*" capture="environment" multiple hidden onchange="aggiungiFoto(this)"></label>
+    <label class="fileBtn" style="background:#d97706;color:#fff;font-size:26px;padding:20px 26px">📷 Foto della pagina da studiare <input id="fotoPaginaInput" type="file" accept="image/*" multiple hidden onchange="aggiungiFoto(this)"></label>
     <button onclick="leggiFotoForm()">🔎 Leggi testo dalla foto</button>
     <button type="button" class="primary" style="font-size:28px;padding:20px 28px;background:#1565c0" onclick="mostraSchemaForm()">🗺️ Fai schema</button>
     <div id="aFotoAnteprima"></div>
     <div id="schema-form-box" class="schema aperto" tabindex="-1" style="display:block">
-      ${htmlSchedaDSA("Schema — "+materiaAppunti,"Foto: aggiungi la pagina da studiare.\nLeggi: tocca Leggi testo dalla foto.\nSchema: tocca Fai schema.","guida","vaiMaterie()")}
+      ${htmlSchedaDSA("Schema — "+materiaAppunti,"Foto: aggiungi la pagina da studiare.\nLeggi: tocca Leggi testo dalla foto.\nSchema: tocca Fai schema.","guida","avantiGuida()")}
     </div>
     <button class="primary" onclick="salvaAppunto()">${inModifica?"💾 Salva modifiche":"💾 Salva appunto"}</button>
     ${inModifica?`<button onclick="modificaNota=-1;fotoInAttesa=[];render()">Annulla</button>`:""}
@@ -733,7 +744,7 @@ function Appunti(){
       <p>${esc(n.testo).replace(/\n/g,"<br>")}</p>
       ${(n.foto||[]).map(src=>`<span class="fotoBox"><img src="${src}" alt="Foto pagina ${esc(n.titolo)}" onclick="window.open(this.src)"></span>`).join("")}
       ${n.riassunto?`<div class="riassunto"><h3>✨ Riassunto</h3><p>${esc(n.riassunto).replace(/\n/g,"<br>")}</p></div>`:""}
-      <div class="schema ${i===schemaAperto?"aperto":""}" ${i===schemaAperto?'id="schema-aperto" tabindex="-1"':""}>${htmlSchedaDSA(n.titolo,n.testo||"Foto della pagina da studiare","nota-"+i,"vaiMaterie()")}</div>
+      ${i===schemaAperto?`<div class="schema aperto" id="schema-aperto" tabindex="-1">${htmlSchedaDSA(n.titolo,n.testo||"Foto della pagina da studiare","nota-"+i,"avantiNota("+i+")")}</div>`:""}
       <button type="button" class="primary" onclick="faiRiassunto(${i})">✨ Fai riassunto</button>
       <button type="button" class="primary" style="font-size:26px;padding:18px 26px;background:#1565c0" onclick="faiSchema(${i})">🗺️ Fai schema</button>
       ${(n.foto||[]).length?`<button onclick="leggiFotoAppunto(${i})">🔎 Leggi foto</button>`:""}
@@ -746,14 +757,14 @@ function Appunti(){
   anteprimaFoto();
 }
 function salvaAppunto(){
-  const titolo=aTitolo.value.trim(), testo=aTesto.value.trim();
+  const titolo=(document.getElementById("aTitolo")?.value||"").trim(), testo=(document.getElementById("aTesto")?.value||"").trim();
   if(!titolo&&!testo&&!fotoInAttesa.length) return alert("Scrivi qualcosa o aggiungi una foto");
   const appunto={materia:materiaAppunti,titolo:titolo||"Appunto "+fmt(oggiISO()),testo,
                  data:oggiISO(),foto:[...fotoInAttesa]};
   preparaRiassuntoSchema(appunto);
   if(modificaNota>=0) dati.note[modificaNota]=appunto;
   else dati.note.unshift(appunto);
-  modificaNota=-1; fotoInAttesa=[]; salva();
+  modificaNota=-1; fotoInAttesa=[]; pulisciForm=true; salva();
   alert("💾 Appunto salvato in "+materiaAppunti+", con riassunto e schema.");
 }
 function unisciAppunti(tutti){
