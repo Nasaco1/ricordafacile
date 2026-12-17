@@ -40,15 +40,45 @@ nav button.active{background:var(--accent);color:#fff}
 .schema{background:#e3f2fd;border-radius:14px;padding:10px 16px;margin:10px 0}
 .schema pre{font-family:inherit;white-space:pre-wrap;line-height:1.7;margin:0;font-size:1.05em}
 .schema.aperto{outline:6px solid #ffb300;box-shadow:0 0 0 4px #fff3cd}
+
+.topNav{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin:18px 0}
+.topNav button{background:#eaf2ff;border:0;color:#222;font-size:24px;padding:16px 28px;border-radius:14px}
+.topNav button.active{background:#1e7bff;color:#fff}
+.hero{text-align:center}.hero h1{color:#1e7bff;font-size:48px}.hero p{color:#666;font-size:24px}
+.schedaDSA{background:#fff;border:3px solid #1e7bff;border-radius:22px;padding:28px;margin:18px 0;box-shadow:0 4px 18px rgba(30,123,255,.12);text-align:left}
+.schedaDSA h2{color:#1e7bff;font-size:38px}
+.schemaRosa{background:#fdf2f8;border:3px solid #db2777;border-radius:18px;padding:18px;text-align:center}
+.schemaRosa .titoloRosa{background:#f48fb1;color:#fff;font-weight:bold;font-size:28px;border-radius:10px;padding:14px}
+.box3{display:grid;grid-template-columns:1fr;gap:14px;margin-top:18px}@media(min-width:760px){.box3{grid-template-columns:1fr 1fr 1fr}}
+.box3 div{border:2px solid #db2777;background:#fff7fa;border-radius:14px;padding:16px;font-size:24px;line-height:1.45}
+.schedaDSA p{font-size:27px;line-height:1.55}
+.esempioDSA{background:#e3eeff;border-radius:14px;padding:18px;font-weight:bold}
+.domandaDSA{color:#1559b8;font-weight:bold}
+.rispostaDSA{background:#e2f5e5;border-radius:14px;padding:18px;font-weight:bold}
+.avantiDSA{display:block;margin:22px auto 4px;background:#1e7bff;color:#fff;border:0;font-size:27px;padding:20px 38px;border-radius:14px;max-width:560px;width:100%}
 @media print{nav,button{display:none}body{background:#fff}}
+
 </style>
 </head>
 <body>
-<h1>🌈 RicordaFacile</h1>
-<p>Terza liceo · una cosa alla volta</p>
+<header class="hero">
+<h1>🌈 RicordaFacile DSA</h1>
+<p>Studia una scheda alla volta · Terza liceo</p>
 <p id="rf-stato" class="small">☁️ Controllo sincronizzazione…</p>
+<nav class="topNav" aria-label="Menu principale">
+  <button type="button" class="active" onclick="tornaHome()">🏠 Home</button>
+  <button type="button" onclick="vaiMaterie()">📚 Materie</button>
+  <button type="button" onclick="apriCaricaFoto()">📷 Carica foto</button>
+</nav>
+</header>
+<section class="schedaDSA" id="benvenuta">
+  <h2>Benvenuta Giulia</h2>
+  <p>Qui trovi le schede semplici per studiare.</p>
+  <p>Scegli una materia e studia una scheda alla volta.</p>
+  <button class="avantiDSA" type="button" onclick="vaiMaterie()">Vai alle materie</button>
+</section>
 <section class="card" id="materie-terza-liceo" aria-label="Materie di terza liceo">
-  <h2 style="font-size:36px">🏠 Home — Scegli materia</h2>
+  <h2 style="font-size:36px">📚 Materie — Scegli materia</h2>
   <p style="font-size:24px">Tocca una materia colorata.<br>Si aprono i suoi appunti e la foto della pagina.</p>
   <div class="materieGrid">
     <button type="button" class="materiaBtn" style="background:#1565c0" data-materia="Italiano">📖 Italiano</button>
@@ -64,20 +94,19 @@ nav button.active{background:var(--accent);color:#fff}
     <button type="button" class="materiaBtn" style="background:#558b2f" data-materia="Educazione civica">🇮🇹 Educazione civica</button>
   </div>
 </section>
-<section class="card" id="scheda-dsa" aria-label="Scheda DSA di esempio" style="border:4px solid #2563eb">
-  <h2 style="color:#2563eb;font-size:32px">Scheda DSA — esempio</h2>
-  <div style="background:#fdf2f8;border:3px solid #db2777;border-radius:16px;padding:16px;text-align:center">
-    <b style="background:#f472b6;color:#fff;padding:10px 22px;border-radius:10px;font-size:24px">Principi di equivalenza</b>
-    <p style="font-size:24px">Aggiungere o togliere<br>Moltiplicare o dividere<br><b>Numero negativo → cambia verso</b></p>
+<section class="schedaDSA" id="scheda-dsa" aria-label="Scheda DSA di esempio">
+  <h2>Scheda 1 — La retta</h2>
+  <div class="schemaRosa"><div class="titoloRosa">La retta</div>
+    <div class="box3"><div>Equazione<br>y = mx + q</div><div>m = inclinazione</div><div>q = intercetta</div></div>
   </div>
-  <p>Posso aggiungere o togliere lo stesso numero da entrambi i lati.</p>
-  <p>Posso moltiplicare o dividere entrambi i lati per lo stesso numero diverso da zero.</p>
-  <p>Se il numero è negativo, cambio il verso.</p>
-  <p style="background:#dbeafe;padding:16px;border-radius:14px"><b>Esempio: −5x &lt; 10 → x &gt; −2</b></p>
-  <p style="color:#2563eb"><b>Domanda: Quando cambio il verso?</b></p>
-  <p id="scheda-risposta" style="background:#dcfce7;padding:16px;border-radius:14px;display:none"><b>Risposta: Quando moltiplico o divido per un numero negativo.</b></p>
-  <button class="primary" style="font-size:26px;padding:18px 34px" onclick="document.getElementById('scheda-risposta').style.display='block'">Mostra risposta</button>
-  <button class="primary" style="font-size:26px;padding:18px 34px" data-materia="Matematica">Tocca AVANTI quando sei pronta</button>
+  <p>La retta si scrive con l’equazione y = mx + q.</p>
+  <p>m è il coefficiente angolare. Dice quanto è inclinata la retta.</p>
+  <p>q è l’intercetta. Dice dove la retta taglia l’asse y.</p>
+  <p class="esempioDSA">Esempio: y = 2x + 1</p>
+  <p class="domandaDSA">Domanda: Cosa indica la lettera m?</p>
+  <p class="rispostaDSA" id="scheda-risposta" style="display:none">Risposta: L’inclinazione della retta.</p>
+  <button class="avantiDSA" type="button" onclick="document.getElementById('scheda-risposta').style.display='block'">Mostra risposta</button>
+  <button class="avantiDSA" type="button" data-materia="Matematica">Tocca AVANTI quando sei pronta</button>
 </section>
 
 <div id="rf-gate" style="display:none;position:fixed;inset:0;background:#fff8e7;z-index:50;padding:40px 20px;text-align:center">
@@ -307,19 +336,36 @@ function apriMateria(m){
   materiaAppunti=m; modificaNota=-1; fotoInAttesa=[]; schemaAperto=-1; tab="Appunti"; render();
   const home=document.getElementById("materie-terza-liceo");
   const scheda=document.getElementById("scheda-dsa");
+  const benvenuta=document.getElementById("benvenuta");
   if(home)home.style.display="none";
   if(scheda)scheda.style.display="none";
+  if(benvenuta)benvenuta.style.display="none";
   window.scrollTo(0,0);
 }
 function tornaHome(){
   const home=document.getElementById("materie-terza-liceo");
   const scheda=document.getElementById("scheda-dsa");
+  const benvenuta=document.getElementById("benvenuta");
   if(home)home.style.display="";
   if(scheda)scheda.style.display="";
+  if(benvenuta)benvenuta.style.display="";
   tab="Oggi"; render(); window.scrollTo(0,0);
 }
 window.apriMateria=apriMateria;
 window.tornaHome=tornaHome;
+function vaiMaterie(){
+  const home=document.getElementById("materie-terza-liceo");
+  const scheda=document.getElementById("scheda-dsa");
+  const benvenuta=document.getElementById("benvenuta");
+  if(home)home.style.display=""; if(scheda)scheda.style.display=""; if(benvenuta)benvenuta.style.display="";
+  tab="Oggi"; render();
+  setTimeout(()=>home&&home.scrollIntoView({behavior:"smooth",block:"start"}),60);
+}
+function apriCaricaFoto(){
+  apriMateria(materiaAppunti||"Fisica");
+  setTimeout(()=>{const f=document.getElementById("fotoPaginaInput"); if(f)f.click();},250);
+}
+window.vaiMaterie=vaiMaterie; window.apriCaricaFoto=apriCaricaFoto;
 document.querySelectorAll("[data-materia]").forEach(b=>{
   b.addEventListener("click",()=>apriMateria(b.dataset.materia));
 });
@@ -483,6 +529,49 @@ function schemaAutomatico(titolo,testo){
     (i===rami.length-1?"  └─ ":"  ├─ ")+r[0]+(r[1]&&r[1].toLowerCase()!==r[0].toLowerCase()?": "+(r[1].length>160?r[1].slice(0,157)+"…":r[1]):"")
   ).join("\n");
 }
+
+function datiScheda(titolo,testo){
+  const righe=String(testo||"").split(/\n+/).map(r=>r.trim()).filter(Boolean);
+  const coppie=[];
+  for(const r of righe){
+    const m=r.match(/^([^:=\-–—]{2,45})\s*[:=]\s*(.{3,})$/);
+    if(m)coppie.push([m[1].trim(),m[2].trim()]);
+    if(coppie.length>=3)break;
+  }
+  const frasi=frasiDi(testo).filter(f=>f.length>8);
+  let box,spiegazioni;
+  if(coppie.length){
+    box=coppie.map(c=>c[0]);
+    spiegazioni=coppie.map(c=>c[0]+": "+c[1].replace(/\.$/,"")+".");
+  }else{
+    const parole=Object.entries(frequenze(testo)).sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>x[0][0].toUpperCase()+x[0].slice(1));
+    box=parole.length?parole:["Foto","Leggi","Schema"];
+    spiegazioni=frasi.slice(0,3);
+  }
+  while(box.length<3)box.push(["Idea chiave","Esempio","Domanda"][box.length]);
+  while(spiegazioni.length<3)spiegazioni.push(["Guarda la foto della pagina.","Leggi il testo dalla foto.","Tocca Fai schema."][spiegazioni.length]);
+  const rigaEsempio=righe.find(r=>/^esempio/i.test(r))||righe.find(r=>/\d/.test(r)&&/[=<>±]/.test(r))||frasi.find(f=>/\d/.test(f));
+  const esempio=rigaEsempio?rigaEsempio.replace(/^esempio\s*:\s*/i,""):(box[0]+" — guarda l’esempio nella foto.");
+  const domanda="Cosa indica "+box[0]+"?";
+  const risposta=spiegazioni[0];
+  return {titolo:(titolo||"Schema").replace(/^Schema\s*—\s*/,""),box:box.slice(0,3),frasi:spiegazioni.slice(0,3),esempio,domanda,risposta};
+}
+function htmlSchedaDSA(titolo,testo,id,avanti){
+  const d=datiScheda(titolo,testo);
+  return `<div class="schedaDSA">
+    <h2>Scheda — ${esc(d.titolo)}</h2>
+    <div class="schemaRosa"><div class="titoloRosa">${esc(d.titolo)}</div>
+      <div class="box3">${d.box.map(b=>`<div>${esc(b)}</div>`).join("")}</div>
+    </div>
+    ${d.frasi.map(f=>`<p>${esc(f)}</p>`).join("")}
+    <p class="esempioDSA">Esempio: ${esc(d.esempio)}</p>
+    <p class="domandaDSA">Domanda: ${esc(d.domanda)}</p>
+    <p class="rispostaDSA" id="risposta-${id}" style="display:none">Risposta: ${esc(d.risposta)}</p>
+    <button type="button" class="avantiDSA" onclick="document.getElementById('risposta-${id}').style.display='block'">Mostra risposta</button>
+    <button type="button" class="avantiDSA" onclick="${avanti||"tornaHome()"}">Tocca AVANTI quando sei pronta</button>
+  </div>`;
+}
+window.htmlSchedaDSA=htmlSchedaDSA;
 function preparaRiassuntoSchema(n){
   n.riassunto=riassuntoAutomatico(n.testo);
   n.schema=schemaAutomatico(n.titolo,n.testo);
@@ -522,7 +611,7 @@ async function mostraSchemaForm(){
     : titolo+"\n  ├─ 📷 Foto della pagina: aggiungila qui sopra\n  ├─ 🔎 Tocca «Leggi testo dalla foto»\n  └─ 🗺️ Poi tocca di nuovo «Fai schema»";
   const riassunto=testo?riassuntoAutomatico(testo):"";
   box.style.display="block";
-  box.innerHTML="<h3>🗺️ Schema — "+esc(materiaAppunti)+"</h3><pre>"+esc(schema)+"</pre>"
+  box.innerHTML=htmlSchedaDSA(titolo,testo||"Foto: aggiungi la pagina da studiare.\nLeggi: tocca Leggi testo dalla foto.\nSchema: tocca di nuovo Fai schema.","form","document.getElementById('schema-form-box').scrollIntoView({behavior:'smooth'})")
     +(riassunto?"<h3>✨ Riassunto</h3><p>"+esc(riassunto).replace(/\n/g,"<br>")+"</p>":"")
     +"<p><b>Ora tocca «💾 Salva appunto»</b>: foto, riassunto e schema restano in "+esc(materiaAppunti)+".</p>";
   vaiAlloSchema();
@@ -622,13 +711,12 @@ function Appunti(){
       value="${inModifica?esc(inModifica.titolo):""}"><br>
     <textarea id="aTesto" placeholder="Scrivi poco per riga. Frasi corte.&#10;Esempio:&#10;Forza: spinta o trazione&#10;Massa: quantità di materia">${inModifica?esc(inModifica.testo):""}</textarea><br>
     <button onclick="dettaAppunto()">🎤 Detta</button>
-    <label class="fileBtn" style="background:#d97706;color:#fff;font-size:26px;padding:20px 26px">📷 Foto della pagina da studiare <input type="file" accept="image/*" capture="environment" multiple hidden onchange="aggiungiFoto(this)"></label>
+    <label class="fileBtn" style="background:#d97706;color:#fff;font-size:26px;padding:20px 26px">📷 Foto della pagina da studiare <input id="fotoPaginaInput" type="file" accept="image/*" capture="environment" multiple hidden onchange="aggiungiFoto(this)"></label>
     <button onclick="leggiFotoForm()">🔎 Leggi testo dalla foto</button>
     <button type="button" class="primary" style="font-size:28px;padding:20px 28px;background:#1565c0" onclick="mostraSchemaForm()">🗺️ Fai schema</button>
     <div id="aFotoAnteprima"></div>
     <div id="schema-form-box" class="schema aperto" tabindex="-1" style="display:block">
-      <h3>🗺️ Schema — ${esc(materiaAppunti)}</h3>
-      <p>1. 📷 Aggiungi la foto della pagina.<br>2. 🔎 Leggi il testo dalla foto.<br>3. 🗺️ Tocca <b>«Fai schema»</b>: lo schema appare qui.</p>
+      ${htmlSchedaDSA("Schema — "+materiaAppunti,"Foto: aggiungi la pagina da studiare.\nLeggi: tocca Leggi testo dalla foto.\nSchema: tocca Fai schema.","guida","vaiMaterie()")}
     </div>
     <button class="primary" onclick="salvaAppunto()">${inModifica?"💾 Salva modifiche":"💾 Salva appunto"}</button>
     ${inModifica?`<button onclick="modificaNota=-1;fotoInAttesa=[];render()">Annulla</button>`:""}
@@ -645,7 +733,7 @@ function Appunti(){
       <p>${esc(n.testo).replace(/\n/g,"<br>")}</p>
       ${(n.foto||[]).map(src=>`<span class="fotoBox"><img src="${src}" alt="Foto pagina ${esc(n.titolo)}" onclick="window.open(this.src)"></span>`).join("")}
       ${n.riassunto?`<div class="riassunto"><h3>✨ Riassunto</h3><p>${esc(n.riassunto).replace(/\n/g,"<br>")}</p></div>`:""}
-      ${n.schema?`<div class="schema ${i===schemaAperto?"aperto":""}" ${i===schemaAperto?'id="schema-aperto" tabindex="-1"':""}><h3>🗺️ Schema — ${esc(n.materia)}</h3><pre>${esc(n.schema)}</pre></div>`:`<div class="schema"><h3>🗺️ Schema — ${esc(n.materia)}</h3><p>Tocca «Fai schema» qui sotto.</p></div>`}
+      <div class="schema ${i===schemaAperto?"aperto":""}" ${i===schemaAperto?'id="schema-aperto" tabindex="-1"':""}>${htmlSchedaDSA(n.titolo,n.testo||"Foto della pagina da studiare","nota-"+i,"vaiMaterie()")}</div>
       <button type="button" class="primary" onclick="faiRiassunto(${i})">✨ Fai riassunto</button>
       <button type="button" class="primary" style="font-size:26px;padding:18px 26px;background:#1565c0" onclick="faiSchema(${i})">🗺️ Fai schema</button>
       ${(n.foto||[]).length?`<button onclick="leggiFotoAppunto(${i})">🔎 Leggi foto</button>`:""}
