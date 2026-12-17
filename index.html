@@ -38,7 +38,8 @@ nav button.active{background:var(--accent);color:#fff}
 .fotoBox img{max-width:220px;max-height:220px;border-radius:14px;border:2px solid #999;cursor:zoom-in}
 .riassunto{background:#fff3cd;border-radius:14px;padding:10px 16px;margin:10px 0}
 .schema{background:#e3f2fd;border-radius:14px;padding:10px 16px;margin:10px 0}
-.schema pre{font-family:inherit;white-space:pre-wrap;line-height:1.7;margin:0}
+.schema pre{font-family:inherit;white-space:pre-wrap;line-height:1.7;margin:0;font-size:1.05em}
+.schema.aperto{outline:6px solid #ffb300;box-shadow:0 0 0 4px #fff3cd}
 @media print{nav,button{display:none}body{background:#fff}}
 </style>
 </head>
@@ -303,7 +304,7 @@ function render(){
   ({Oggi,Appunti,Agenda,Compiti,Ripasso,"Da didUP":DaDidUP,Timer,Premi,Impostazioni}[tab])();
 }
 function apriMateria(m){
-  materiaAppunti=m; modificaNota=-1; fotoInAttesa=[]; tab="Appunti"; render();
+  materiaAppunti=m; modificaNota=-1; fotoInAttesa=[]; schemaAperto=-1; tab="Appunti"; render();
   const home=document.getElementById("materie-terza-liceo");
   const scheda=document.getElementById("scheda-dsa");
   if(home)home.style.display="none";
@@ -432,7 +433,7 @@ function valuta(sapeva){
    A scuola prende appunti (scritti, dettati o foto della pagina).
    A casa, per ogni materia: unisce gli appunti e RicordaFacile prepara
    un riassunto semplice e uno schema, da ascoltare anche con la pronuncia giusta. */
-let materiaAppunti="Italiano", fotoInAttesa=[], modificaNota=-1;
+let materiaAppunti="Italiano", fotoInAttesa=[], modificaNota=-1, schemaAperto=-1;
 const STOPWORDS=new Set("il lo la i gli le di a da in con su per tra fra che e è sono ho hai ha abbiamo avete hanno una uno un del dello della dei degli delle nel nello nella nei negli nelle sul sullo sulla sui sugli sulle questo questa questi queste quello quella quelli quelle cosa cose come quando dove perché anche ma se non più molto poco tutto tutti tutta tutte essere avere fare può possono deve devono viene vengono stato stata stati viene ogni altro altra altri altre mio mia suo sua loro noi voi lui lei io tu".split(" "));
 function paroleUtili(testo){
   return (String(testo||"").toLowerCase().match(/[a-zà-ÿ]{4,}/g)||[]).filter(w=>!STOPWORDS.has(w));
@@ -469,7 +470,7 @@ function schemaAutomatico(titolo,testo){
     if(m) rami.push([m[1].trim(),m[2].trim()]);
     if(rami.length>=8) break;
   }
-  if(rami.length<3){
+  if(rami.length===0){
     const f=frequenze(testo), frasi=frasiDi(testo);
     Object.entries(f).sort((a,b)=>b[1]-a[1]).slice(0,7).forEach(([parola])=>{
       if(rami.some(r=>r[0].toLowerCase()===parola)) return;
@@ -486,6 +487,47 @@ function preparaRiassuntoSchema(n){
   n.riassunto=riassuntoAutomatico(n.testo);
   n.schema=schemaAutomatico(n.titolo,n.testo);
 }
+function vaiAlloSchema(){
+  setTimeout(()=>{
+    const el=document.getElementById("schema-aperto")||document.getElementById("schema-form-box");
+    if(el){el.scrollIntoView({behavior:"smooth",block:"center"});el.focus&&el.focus({preventScroll:true});}
+  },80);
+}
+function faiSchema(i){
+  const n=dati.note[i]; if(!n) return;
+  n.schema=schemaAutomatico(n.titolo,n.testo||"Foto della pagina da studiare");
+  if(!n.riassunto) n.riassunto=riassuntoAutomatico(n.testo);
+  schemaAperto=i; salva(); vaiAlloSchema();
+}
+function faiRiassunto(i){
+  const n=dati.note[i]; if(!n) return;
+  n.riassunto=riassuntoAutomatico(n.testo); schemaAperto=i; salva(); vaiAlloSchema();
+}
+async function mostraSchemaForm(){
+  const titolo=(document.getElementById("aTitolo")?.value||"").trim()||("Schema — "+materiaAppunti);
+  let testo=(document.getElementById("aTesto")?.value||"").trim();
+  const box=document.getElementById("schema-form-box");
+  if(!box) return;
+  if(!testo && fotoInAttesa.length){
+    box.style.display="block";
+    box.innerHTML="<h3>🗺️ Schema — "+esc(materiaAppunti)+"</h3><p>🔎 Leggo la foto e preparo lo schema…</p>";
+    vaiAlloSchema();
+    try{
+      testo=await ocrFoto(fotoInAttesa,materiaAppunti);
+      const area=document.getElementById("aTesto");
+      if(area&&testo) area.value=testo;
+    }catch(e){ testo=""; }
+  }
+  const schema=testo?schemaAutomatico(titolo,testo)
+    : titolo+"\n  ├─ 📷 Foto della pagina: aggiungila qui sopra\n  ├─ 🔎 Tocca «Leggi testo dalla foto»\n  └─ 🗺️ Poi tocca di nuovo «Fai schema»";
+  const riassunto=testo?riassuntoAutomatico(testo):"";
+  box.style.display="block";
+  box.innerHTML="<h3>🗺️ Schema — "+esc(materiaAppunti)+"</h3><pre>"+esc(schema)+"</pre>"
+    +(riassunto?"<h3>✨ Riassunto</h3><p>"+esc(riassunto).replace(/\n/g,"<br>")+"</p>":"")
+    +"<p><b>Ora tocca «💾 Salva appunto»</b>: foto, riassunto e schema restano in "+esc(materiaAppunti)+".</p>";
+  vaiAlloSchema();
+}
+window.faiSchema=faiSchema; window.faiRiassunto=faiRiassunto; window.mostraSchemaForm=mostraSchemaForm;
 function anteprimaFoto(){
   const box=document.getElementById("aFotoAnteprima"); if(!box) return;
   box.innerHTML=fotoInAttesa.map((src,i)=>
@@ -582,7 +624,12 @@ function Appunti(){
     <button onclick="dettaAppunto()">🎤 Detta</button>
     <label class="fileBtn" style="background:#d97706;color:#fff;font-size:26px;padding:20px 26px">📷 Foto della pagina da studiare <input type="file" accept="image/*" capture="environment" multiple hidden onchange="aggiungiFoto(this)"></label>
     <button onclick="leggiFotoForm()">🔎 Leggi testo dalla foto</button>
+    <button type="button" class="primary" style="font-size:28px;padding:20px 28px;background:#1565c0" onclick="mostraSchemaForm()">🗺️ Fai schema</button>
     <div id="aFotoAnteprima"></div>
+    <div id="schema-form-box" class="schema aperto" tabindex="-1" style="display:block">
+      <h3>🗺️ Schema — ${esc(materiaAppunti)}</h3>
+      <p>1. 📷 Aggiungi la foto della pagina.<br>2. 🔎 Leggi il testo dalla foto.<br>3. 🗺️ Tocca <b>«Fai schema»</b>: lo schema appare qui.</p>
+    </div>
     <button class="primary" onclick="salvaAppunto()">${inModifica?"💾 Salva modifiche":"💾 Salva appunto"}</button>
     ${inModifica?`<button onclick="modificaNota=-1;fotoInAttesa=[];render()">Annulla</button>`:""}
   </section>
@@ -598,9 +645,9 @@ function Appunti(){
       <p>${esc(n.testo).replace(/\n/g,"<br>")}</p>
       ${(n.foto||[]).map(src=>`<span class="fotoBox"><img src="${src}" alt="Foto pagina ${esc(n.titolo)}" onclick="window.open(this.src)"></span>`).join("")}
       ${n.riassunto?`<div class="riassunto"><h3>✨ Riassunto</h3><p>${esc(n.riassunto).replace(/\n/g,"<br>")}</p></div>`:""}
-      ${n.schema?`<div class="schema"><h3>🗺️ Schema</h3><pre>${esc(n.schema)}</pre></div>`:""}
-      <button class="primary" onclick="dati.note[${i}].riassunto=riassuntoAutomatico(dati.note[${i}].testo);salva()">✨ Fai riassunto</button>
-      <button class="primary" onclick="dati.note[${i}].schema=schemaAutomatico(dati.note[${i}].titolo,dati.note[${i}].testo);salva()">🗺️ Fai schema</button>
+      ${n.schema?`<div class="schema ${i===schemaAperto?"aperto":""}" ${i===schemaAperto?'id="schema-aperto" tabindex="-1"':""}><h3>🗺️ Schema — ${esc(n.materia)}</h3><pre>${esc(n.schema)}</pre></div>`:`<div class="schema"><h3>🗺️ Schema — ${esc(n.materia)}</h3><p>Tocca «Fai schema» qui sotto.</p></div>`}
+      <button type="button" class="primary" onclick="faiRiassunto(${i})">✨ Fai riassunto</button>
+      <button type="button" class="primary" style="font-size:26px;padding:18px 26px;background:#1565c0" onclick="faiSchema(${i})">🗺️ Fai schema</button>
       ${(n.foto||[]).length?`<button onclick="leggiFotoAppunto(${i})">🔎 Leggi foto</button>`:""}
       <button title="Ascolta con la pronuncia giusta" onclick="parlaNota(${i})">🔊 Ascolta</button>
       ${n.riassunto?`<button onclick="parla(dati.note[${i}].riassunto,dati.note[${i}].materia,'nota')">🔊 Ascolta riassunto</button>`:""}
