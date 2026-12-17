@@ -30,6 +30,15 @@ nav button.active{background:var(--accent);color:#fff}
 .flash .q{font-size:1.5em;font-weight:bold}
 .badge{display:inline-block;text-align:center;width:150px;margin:10px;padding:16px;border-radius:18px;background:#fff3cd;border:3px solid #ffb300;vertical-align:top}
 .badge .ico{font-size:2.2em}.badge.locked{opacity:.45;filter:grayscale(1);background:#eee;border-color:#999}
+.materieGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.materiaBtn{font-weight:bold;background:#fff}
+.materiaBtn.active{background:var(--accent);color:#fff}
+.fileBtn{display:inline-block;font-size:1em;padding:14px 20px;margin:6px;border:3px solid #333;border-radius:16px;background:#fff;cursor:pointer;min-height:56px}
+.fotoBox{display:inline-block;margin:6px;vertical-align:top;text-align:center}
+.fotoBox img{max-width:220px;max-height:220px;border-radius:14px;border:2px solid #999;cursor:zoom-in}
+.riassunto{background:#fff3cd;border-radius:14px;padding:10px 16px;margin:10px 0}
+.schema{background:#e3f2fd;border-radius:14px;padding:10px 16px;margin:10px 0}
+.schema pre{font-family:inherit;white-space:pre-wrap;line-height:1.7;margin:0}
 @media print{nav,button{display:none}body{background:#fff}}
 </style>
 </head>
@@ -51,11 +60,10 @@ nav button.active{background:var(--accent);color:#fff}
 <script>
 "use strict";
 const MATERIE=[
- ["Italiano","#1565c0","📖"],["Matematica","#2e7d32","➗"],["Storia","#6d4c41","🏛️"],
- ["Inglese","#c62828","🇬🇧"],["Scienze","#00838f","🔬"],["Latino","#6a1b9a","🏺"],
- ["Filosofia","#4527a0","💭"],["Arte","#ad1457","🎨"],["Fisica","#283593","⚛️"],
- ["Chimica","#00695c","🧪"],["Geografia","#558b2f","🌍"],["Educazione fisica","#ef6c00","🏃"],
- ["Spagnolo","#d84315","🇪🇸"],["Francese","#0277bd","🇫🇷"],
+ ["Italiano","#1565c0","📖"],["Matematica","#2e7d32","➗"],["Fisica","#283593","⚛️"],
+ ["Scienze","#00838f","🔬"],["Inglese","#c62828","🇬🇧"],["Francese","#0277bd","🇫🇷"],
+ ["Spagnolo","#d84315","🇪🇸"],["Arte","#ad1457","🎨"],["Storia","#6d4c41","🏛️"],
+ ["Filosofia","#4527a0","💭"],["Educazione civica","#558b2f","🇮🇹"],
  ["Altro","#616161","📌"]
 ];
 const colore=m=>(MATERIE.find(x=>x[0]===m)||MATERIE.at(-1))[1];
@@ -248,13 +256,13 @@ function Premi(){
  ${BADGE.map(b=>{const ok=b[4](dati);return `<div class="badge ${ok?"":"locked"}"><div class="ico">${ok?b[1]:"🔒"}</div><b>${b[2]}</b><br><span class="small">${b[3]}</span></div>`}).join("")}
  <p>Una medaglia alla volta. Senza fretta. 🌈</p></section>`;
 }
-const TABS=["Oggi","Agenda","Compiti","Ripasso","Note","Da didUP","Timer","Premi","Impostazioni"];
+const TABS=["Oggi","Appunti","Compiti","Agenda","Ripasso","Da didUP","Timer","Premi","Impostazioni"];
 function render(){
   document.documentElement.style.setProperty("--fs",dati.impostazioni.fs+"px");
   document.documentElement.style.setProperty("--bg",dati.impostazioni.sfondo);
   document.getElementById("tabs").innerHTML=TABS.map(t=>
     `<button class="${t===tab?"active":""}" onclick="tab='${t}';mostraRisposta=false;render()">${t}</button>`).join("");
-  ({Oggi,Agenda,Compiti,Ripasso,Note,"Da didUP":DaDidUP,Timer,Premi,Impostazioni}[tab])();
+  ({Oggi,Appunti,Agenda,Compiti,Ripasso,"Da didUP":DaDidUP,Timer,Premi,Impostazioni}[tab])();
 }
 
 function Oggi(){
@@ -266,7 +274,7 @@ function Oggi(){
   <section class="card"><h2>☀️ Oggi — ${fmt(o)}</h2>
     <p><b>${compiti.length}</b> compiti vicini · <b>${eventi.length}</b> verifiche/interrogazioni in 7 giorni · <b>${schede.length}</b> schede da ripassare</p>
     <button class="primary" onclick="leggiOggi()">🔊 Ascolta tutto</button>
-    <button onclick="speechSynthesis.cancel()">⏹ Ferma voce</button> <button onclick="tab='Premi';render()">🏅 Medaglie: ${BADGE.filter(b=>b[4](dati)).length}/${BADGE.length}</button></section>
+    <button onclick="speechSynthesis.cancel()">⏹ Ferma voce</button> <button class="primary" onclick="tab='Appunti';render()">📒 Appunti per materia</button> <button onclick="tab='Premi';render()">🏅 Medaglie: ${BADGE.filter(b=>b[4](dati)).length}/${BADGE.length}</button></section>
   <section class="card"><h2>📚 Da fare</h2>${compiti.length?compiti.map(c=>itemCompito(c)).join(""):"<p>Niente da fare. Brava! 🎉</p>"}</section>
   <section class="card"><h2>📅 Prossime verifiche e interrogazioni</h2>
     ${eventi.length?eventi.map(e=>`<div class="item" style="border-color:${colore(e.materia)}">${rigaMateria(e.materia)} <b>${esc(e.tipo)}</b> — ${esc(e.testo)}<br><span class="small">${fmt(e.data)}</span></div>`).join(""):"<p>Nessuna nei prossimi 7 giorni.</p>"}</section>`;
@@ -362,21 +370,213 @@ function valuta(sapeva){
   else{s.livello=0;s.prossima=traGiorni(1)}
   mostraRisposta=false;controllaBadge();salva();
 }
-function Note(){
-  app.innerHTML=`<section class="card"><h2>➕ Nuova nota</h2>
-    <select id="nMateria">${opzioniMaterie()}</select>
-    <input id="nTitolo" placeholder="Titolo breve" size="28"><br>
-    <textarea id="nTesto" placeholder="Scrivi poco per riga. Frasi corte."></textarea><br>
-    <button class="primary" onclick="aggiungiNota()">Salva nota</button></section>
-  <section class="card"><h2>📝 Note</h2>
-    ${dati.note.length?dati.note.map((n,i)=>`<div class="item" style="border-color:${colore(n.materia)}">${rigaMateria(n.materia)} <b>${esc(n.titolo)}</b>
-      <p>${esc(n.testo).replace(/\n/g,"<br>")}</p>
-      <button title="Ascolta con la pronuncia giusta" onclick="parlaNota(${i})">🔊 Ascolta</button>
-      <button class="danger" onclick="if(confirm('Eliminare?')){dati.note.splice(${i},1);salva()}">🗑</button></div>`).join(""):"<p>Nessuna nota.</p>"}</section>`;
+/* ===== Appunti per materia: scrittura, foto, unione, riassunto, schema =====
+   A scuola prende appunti (scritti, dettati o foto della pagina).
+   A casa, per ogni materia: unisce gli appunti e RicordaFacile prepara
+   un riassunto semplice e uno schema, da ascoltare anche con la pronuncia giusta. */
+let materiaAppunti="Italiano", fotoInAttesa=[], modificaNota=-1;
+const STOPWORDS=new Set("il lo la i gli le di a da in con su per tra fra che e è sono ho hai ha abbiamo avete hanno una uno un del dello della dei degli delle nel nello nella nei negli nelle sul sullo sulla sui sugli sulle questo questa questi queste quello quella quelli quelle cosa cose come quando dove perché anche ma se non più molto poco tutto tutti tutta tutte essere avere fare può possono deve devono viene vengono stato stata stati viene ogni altro altra altri altre mio mia suo sua loro noi voi lui lei io tu".split(" "));
+function paroleUtili(testo){
+  return (String(testo||"").toLowerCase().match(/[a-zà-ÿ]{4,}/g)||[]).filter(w=>!STOPWORDS.has(w));
 }
-function aggiungiNota(){
-  if(!nTitolo.value.trim())return alert("Scrivi un titolo");
-  dati.note.unshift({materia:nMateria.value,titolo:nTitolo.value.trim(),testo:nTesto.value.trim()});salva();
+function frequenze(testo){
+  const f={}; paroleUtili(testo).forEach(w=>f[w]=(f[w]||0)+1); return f;
+}
+function frasiDi(testo){
+  return String(testo||"").split(/\n+/).flatMap(r=>r.split(/(?<=[.!?])\s+/))
+    .map(s=>s.trim().replace(/^[-•*·\d.)\s]+/,"")).filter(s=>s.length>12);
+}
+function riassuntoAutomatico(testo){
+  const frasi=frasiDi(testo);
+  if(!frasi.length) return "Scrivi o detta prima gli appunti, oppure leggi il testo dalla foto: poi faccio il riassunto.";
+  if(frasi.length<=3) return frasi.map(s=>"• "+s).join("\n");
+  const f=frequenze(testo);
+  const punteggio=s=>{
+    const p=paroleUtili(s); if(!p.length) return 0;
+    let punti=p.reduce((a,w)=>a+(f[w]||0),0)/Math.sqrt(p.length);
+    if(/[:=]|\b(è|sono|significa|cioè|perché|quindi|invece|prima|poi|infine)\b/i.test(s)) punti+=2;
+    if(/\d/.test(s)) punti+=1;
+    return punti;
+  };
+  const quante=Math.min(6,Math.max(3,Math.ceil(frasi.length/3)));
+  return frasi.map((s,i)=>({s,i,p:punteggio(s)}))
+    .sort((a,b)=>b.p-a.p).slice(0,quante).sort((a,b)=>a.i-b.i)
+    .map(x=>"• "+(x.s.length>220?x.s.slice(0,217)+"…":x.s)).join("\n");
+}
+function schemaAutomatico(titolo,testo){
+  const righe=String(testo||"").split(/\n+/).map(r=>r.trim()).filter(Boolean);
+  const rami=[];
+  for(const r of righe){
+    const m=r.match(/^([^:=\-–—]{3,45})\s*[:=]\s*(.{4,})$/);
+    if(m) rami.push([m[1].trim(),m[2].trim()]);
+    if(rami.length>=8) break;
+  }
+  if(rami.length<3){
+    const f=frequenze(testo), frasi=frasiDi(testo);
+    Object.entries(f).sort((a,b)=>b[1]-a[1]).slice(0,7).forEach(([parola])=>{
+      if(rami.some(r=>r[0].toLowerCase()===parola)) return;
+      const frase=frasi.find(s=>s.toLowerCase().includes(parola))||"";
+      rami.push([parola[0].toUpperCase()+parola.slice(1),frase]);
+    });
+  }
+  if(!rami.length) return (titolo||"Schema")+"\n  └─ Scrivi prima gli appunti.";
+  return (titolo||"Schema")+"\n"+rami.map((r,i)=>
+    (i===rami.length-1?"  └─ ":"  ├─ ")+r[0]+(r[1]&&r[1].toLowerCase()!==r[0].toLowerCase()?": "+(r[1].length>160?r[1].slice(0,157)+"…":r[1]):"")
+  ).join("\n");
+}
+function preparaRiassuntoSchema(n){
+  n.riassunto=riassuntoAutomatico(n.testo);
+  n.schema=schemaAutomatico(n.titolo,n.testo);
+}
+function anteprimaFoto(){
+  const box=document.getElementById("aFotoAnteprima"); if(!box) return;
+  box.innerHTML=fotoInAttesa.map((src,i)=>
+    `<span class="fotoBox"><img src="${src}" alt="Foto appunto ${i+1}" onclick="window.open(this.src)">
+     <button class="danger" onclick="fotoInAttesa.splice(${i},1);anteprimaFoto()">🗑</button></span>`).join("");
+}
+function aggiungiFoto(input){
+  [...input.files].forEach(file=>{
+    if(!file.type.startsWith("image/")) return;
+    const url=URL.createObjectURL(file), img=new Image();
+    img.onload=()=>{
+      const scala=Math.min(1,1280/Math.max(img.width,img.height));
+      const c=document.createElement("canvas");
+      c.width=Math.round(img.width*scala); c.height=Math.round(img.height*scala);
+      c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+      fotoInAttesa.push(c.toDataURL("image/jpeg",0.72));
+      URL.revokeObjectURL(url); anteprimaFoto();
+    };
+    img.src=url;
+  });
+  input.value="";
+}
+function dettaAppunto(){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR) return alert("La dettatura non è disponibile in questo browser. Prova Chrome o Edge.");
+  const r=new SR(); r.lang=LINGUE[materiaAppunti]||"it-IT"; r.interimResults=false;
+  r.onresult=e=>{
+    const t=[...e.results].map(x=>x[0].transcript).join(" ");
+    const box=document.getElementById("aTesto");
+    box.value=(box.value?box.value.replace(/\s*$/,"")+"\n":"")+t;
+  };
+  r.onerror=()=>alert("Non ho capito. Riprova vicino al microfono.");
+  r.start(); alert("🎤 Parla ora: detto io, tu parli. Frasi corte.");
+}
+function caricaTesseract(){
+  if(window.Tesseract) return Promise.resolve();
+  return new Promise((ok,no)=>{
+    const s=document.createElement("script");
+    s.src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
+    s.onload=ok; s.onerror=no; document.head.appendChild(s);
+  });
+}
+async function ocrFoto(foto,materia){
+  await caricaTesseract();
+  const lingua={Inglese:"eng",Francese:"fra",Spagnolo:"spa"}[materia]||"ita";
+  let testo="";
+  for(const src of foto){
+    const r=await Tesseract.recognize(src,lingua);
+    testo+=(testo?"\n":"")+(r.data.text||"").trim();
+  }
+  return testo.trim();
+}
+async function leggiFotoForm(){
+  if(!fotoInAttesa.length) return alert("Prima aggiungi una foto della pagina.");
+  alert("🔎 Leggo la foto… ci vuole un po'. Serve internet la prima volta.");
+  try{
+    const t=await ocrFoto(fotoInAttesa,materiaAppunti);
+    if(!t) return alert("Non sono riuscito a leggere la foto. Prova una foto più dritta e con più luce.");
+    const box=document.getElementById("aTesto");
+    box.value=(box.value?box.value.replace(/\s*$/,"")+"\n":"")+t;
+    alert("✅ Testo letto e messo negli appunti. Controllalo e salva.");
+  }catch(e){alert("Lettura foto non riuscita: serve internet. La foto resta salvata negli appunti.")}
+}
+async function leggiFotoAppunto(i){
+  const n=dati.note[i]; if(!n||!(n.foto||[]).length) return;
+  alert("🔎 Leggo la foto… ci vuole un po'. Serve internet la prima volta.");
+  try{
+    const t=await ocrFoto(n.foto,n.materia);
+    if(!t) return alert("Non sono riuscito a leggere la foto. Prova una foto più dritta e con più luce.");
+    n.testo=(n.testo?n.testo.replace(/\s*$/,"")+"\n":"")+t;
+    preparaRiassuntoSchema(n); salva();
+    alert("✅ Testo letto, riassunto e schema aggiornati.");
+  }catch(e){alert("Lettura foto non riuscita: serve internet. La foto resta salvata.")}
+}
+function Appunti(){
+  const materie=MATERIE.filter(m=>m[0]!=="Altro");
+  const elenco=dati.note.map((n,i)=>({n,i})).filter(x=>x.n.materia===materiaAppunti);
+  const inModifica=modificaNota>=0?dati.note[modificaNota]:null;
+  app.innerHTML=`
+  <section class="card"><h2>📒 Appunti per materia</h2>
+    <p>A scuola: scrivi, detta o fai la foto della pagina.<br>
+       A casa: unisci gli appunti e RicordaFacile fa <b>riassunto</b> e <b>schema</b>.</p>
+    <div class="materieGrid">${materie.map(m=>{
+      const quanti=dati.note.filter(n=>n.materia===m[0]).length;
+      return `<button class="materiaBtn ${m[0]===materiaAppunti?"active":""}" style="border-color:${m[1]}"
+        onclick="materiaAppunti='${m[0]}';modificaNota=-1;fotoInAttesa=[];render()">${m[2]} ${m[0]}<br><span class="small">${quanti} appunti</span></button>`;
+    }).join("")}</div></section>
+  <section class="card" style="border-top:14px solid ${colore(materiaAppunti)}">
+    <h2>${icona(materiaAppunti)} ${inModifica?"Modifica appunto":"Nuovo appunto"} — ${esc(materiaAppunti)}</h2>
+    <input id="aTitolo" placeholder="Titolo breve, es. Lezione di oggi" size="30"
+      value="${inModifica?esc(inModifica.titolo):""}"><br>
+    <textarea id="aTesto" placeholder="Scrivi poco per riga. Frasi corte.&#10;Esempio:&#10;Forza: spinta o trazione&#10;Massa: quantità di materia">${inModifica?esc(inModifica.testo):""}</textarea><br>
+    <button onclick="dettaAppunto()">🎤 Detta</button>
+    <label class="fileBtn">📷 Foto pagina <input type="file" accept="image/*" capture="environment" multiple hidden onchange="aggiungiFoto(this)"></label>
+    <button onclick="leggiFotoForm()">🔎 Leggi testo dalla foto</button>
+    <div id="aFotoAnteprima"></div>
+    <button class="primary" onclick="salvaAppunto()">${inModifica?"💾 Salva modifiche":"💾 Salva appunto"}</button>
+    ${inModifica?`<button onclick="modificaNota=-1;fotoInAttesa=[];render()">Annulla</button>`:""}
+  </section>
+  <section class="card"><h2>${icona(materiaAppunti)} Appunti di ${esc(materiaAppunti)} (${elenco.length})</h2>
+    ${elenco.length>=2?`<p><button class="primary" onclick="unisciAppunti(true)">🧩 Unisci tutti gli appunti di ${esc(materiaAppunti)}</button>
+      <button onclick="unisciAppunti(false)">🧩 Unisci solo quelli spuntati</button></p>
+      <p class="small">Unendo, gli appunti diventano uno solo con riassunto e schema pronti.</p>`:""}
+    ${elenco.length?elenco.map(({n,i})=>`
+    <div class="item" style="border-color:${colore(n.materia)}">
+      <label><input type="checkbox" class="unisciCheck" value="${i}" style="width:28px;height:28px"> unisci</label>
+      ${rigaMateria(n.materia)} <b>${esc(n.titolo)}</b>
+      <span class="small">${n.data?fmt(n.data):""}</span>
+      <p>${esc(n.testo).replace(/\n/g,"<br>")}</p>
+      ${(n.foto||[]).map(src=>`<span class="fotoBox"><img src="${src}" alt="Foto pagina ${esc(n.titolo)}" onclick="window.open(this.src)"></span>`).join("")}
+      ${n.riassunto?`<div class="riassunto"><h3>✨ Riassunto</h3><p>${esc(n.riassunto).replace(/\n/g,"<br>")}</p></div>`:""}
+      ${n.schema?`<div class="schema"><h3>🗺️ Schema</h3><pre>${esc(n.schema)}</pre></div>`:""}
+      <button class="primary" onclick="dati.note[${i}].riassunto=riassuntoAutomatico(dati.note[${i}].testo);salva()">✨ Fai riassunto</button>
+      <button class="primary" onclick="dati.note[${i}].schema=schemaAutomatico(dati.note[${i}].titolo,dati.note[${i}].testo);salva()">🗺️ Fai schema</button>
+      ${(n.foto||[]).length?`<button onclick="leggiFotoAppunto(${i})">🔎 Leggi foto</button>`:""}
+      <button title="Ascolta con la pronuncia giusta" onclick="parlaNota(${i})">🔊 Ascolta</button>
+      ${n.riassunto?`<button onclick="parla(dati.note[${i}].riassunto,dati.note[${i}].materia,'nota')">🔊 Ascolta riassunto</button>`:""}
+      <button onclick="modificaNota=${i};fotoInAttesa=[...(dati.note[${i}].foto||[])];render();window.scrollTo(0,0)">✏️ Modifica</button>
+      <button class="danger" onclick="if(confirm('Eliminare questo appunto?')){dati.note.splice(${i},1);salva()}">🗑</button>
+    </div>`).join(""):`<p>Nessun appunto di ${esc(materiaAppunti)} ancora. Il primo lo scrivi qui sopra. 🌱</p>`}
+  </section>`;
+  anteprimaFoto();
+}
+function salvaAppunto(){
+  const titolo=aTitolo.value.trim(), testo=aTesto.value.trim();
+  if(!titolo&&!testo&&!fotoInAttesa.length) return alert("Scrivi qualcosa o aggiungi una foto");
+  const appunto={materia:materiaAppunti,titolo:titolo||"Appunto "+fmt(oggiISO()),testo,
+                 data:oggiISO(),foto:[...fotoInAttesa]};
+  preparaRiassuntoSchema(appunto);
+  if(modificaNota>=0) dati.note[modificaNota]=appunto;
+  else dati.note.unshift(appunto);
+  modificaNota=-1; fotoInAttesa=[]; salva();
+  alert("💾 Appunto salvato in "+materiaAppunti+", con riassunto e schema.");
+}
+function unisciAppunti(tutti){
+  const indici=tutti
+    ? dati.note.map((n,i)=>n.materia===materiaAppunti?i:-1).filter(i=>i>=0)
+    : [...document.querySelectorAll(".unisciCheck:checked")].map(c=>+c.value);
+  if(indici.length<2) return alert("Spunta almeno due appunti da unire.");
+  if(!confirm("Unire "+indici.length+" appunti di "+materiaAppunti+" in uno solo?")) return;
+  const scelti=indici.map(i=>dati.note[i]);
+  const unito={materia:materiaAppunti,
+    titolo:"Appunti uniti — "+materiaAppunti,
+    testo:scelti.map(n=>n.titolo+(n.data?" ("+fmt(n.data)+")":"")+"\n"+n.testo).join("\n\n"),
+    data:oggiISO(),foto:scelti.flatMap(n=>n.foto||[])};
+  preparaRiassuntoSchema(unito);
+  [...indici].sort((a,b)=>b-a).forEach(i=>dati.note.splice(i,1));
+  dati.note.unshift(unito); modificaNota=-1; fotoInAttesa=[]; salva();
+  alert("🧩 Appunti uniti! Riassunto e schema sono pronti qui sotto.");
 }
 function Timer(){
   app.innerHTML=`<section class="card"><h2>⏱ Timer di studio tranquillo</h2>
@@ -404,12 +604,12 @@ function fermaTimer(){if(timerId)clearInterval(timerId);timerId=null}
 let anteprimaImport=[];
 const DA_SCARTARE=/\b(voto|voti|valutazion\w*|assenz\w*|ritard\w*|giustific\w*|password|codice fiscale|iban|pagella|nota disciplinare|note disciplinari|sanzion\w*)\b/i;
 const INTESTAZIONI=/^(compiti|agenda|bacheca|didup|registro elettronico|compiti assegnati|attivit[aà] svolte|comunicazioni?|note|argomenti?)\s*:?$/i;
-const ALIAS_MATERIE=[["Italiano",/\bitaliano\b/i],["Matematica",/\b(matematica|mate)\b/i],
- ["Storia",/\bstoria\b(?!\s+dell)/i],["Inglese",/\binglese\b/i],["Scienze",/\bscienze\b(?!\s+motorie)/i],
- ["Latino",/\blatino\b/i],["Filosofia",/\bfilosofia\b/i],["Arte",/\b(arte|storia dell.arte|disegno)\b/i],
- ["Fisica",/\bfisica\b/i],["Chimica",/\bchimica\b/i],["Geografia",/\bgeografia\b/i],
- ["Educazione fisica",/\b(educazione fisica|scienze motorie|ginnastica)\b/i],
- ["Spagnolo",/\bspagnolo\b/i],["Francese",/\bfrancese\b/i]];
+const ALIAS_MATERIE=[["Arte",/\b(storia dell.arte|arte|disegno)\b/i],
+ ["Educazione civica",/\beducazione civica\b/i],["Italiano",/\bitaliano\b/i],
+ ["Matematica",/\b(matematica|mate)\b/i],["Fisica",/\bfisica\b/i],
+ ["Scienze",/\b(scienze naturali|chimica|geografia|scienze)\b/i],
+ ["Inglese",/\binglese\b/i],["Francese",/\bfrancese\b/i],["Spagnolo",/\bspagnolo\b/i],
+ ["Storia",/\bstoria\b/i],["Filosofia",/\bfilosofia\b/i]];
 function materiaDaRiga(riga,predefinita){
   for(const [nome,re] of ALIAS_MATERIE) if(re.test(riga)) return nome;
   return predefinita;
@@ -438,7 +638,7 @@ function DaDidUP(){
        Tutto resta in questo computer, senza internet.</p>
     <p>Cosa stai incollando?
       <select id="impTipo"><option value="compiti">Compiti (una riga = un compito)</option>
-      <option value="nota">Nota di studio (tutto il testo = una nota)</option></select></p>
+      <option value="nota">Appunto di studio (tutto il testo = un appunto)</option></select></p>
     <p>Materia (se non è scritta nel testo): <select id="impMateria">${opzioniMaterie()}</select>
        Data compiti (se non è scritta): <input id="impData" type="date" value="${traGiorni(1)}"></p>
     <textarea id="impTesto" placeholder="Incolla qui i compiti copiati da didUP, uno per riga. Esempio:&#10;Matematica: esercizi pag. 45 n. 1-5 per il 19/12&#10;Storia: studiare pag. 80-84"></textarea><br>
@@ -487,14 +687,14 @@ function confermaImport(){
     if(x.tipo==="nota"){
       const titolo=x.testo.split("\n")[0].slice(0,60);
       if(dati.note.some(n=>n.testo===x.testo)){giaPresenti++;continue}
-      dati.note.unshift({materia:x.materia,titolo,testo:x.testo});aggiunti++;
+      const appunto={materia:x.materia,titolo,testo:x.testo,data:oggiISO(),foto:[]};preparaRiassuntoSchema(appunto);dati.note.unshift(appunto);aggiunti++;
     }else{
       if(dati.compiti.some(c=>!c.fatto&&c.materia===x.materia&&c.testo===x.testo&&c.data===x.data)){giaPresenti++;continue}
       dati.compiti.push({materia:x.materia,testo:x.testo,data:x.data,fatto:false});aggiunti++;
     }
   }
   anteprimaImport=[];
-  tab=scelti.some(x=>x.tipo==="nota")&&!scelti.some(x=>x.tipo==="compito")?"Note":"Compiti";
+  tab=scelti.some(x=>x.tipo==="nota")&&!scelti.some(x=>x.tipo==="compito")?"Appunti":"Compiti";
   salva();
   alert("Importati: "+aggiunti+(giaPresenti?". Già presenti, saltati: "+giaPresenti:"")+". Brava! 🎉");
 }
@@ -578,6 +778,7 @@ const rfStato=t=>{const e=document.getElementById("rf-stato");if(e)e.textContent
 function rfNormalizza(){
   dati.compiti=dati.compiti||[];dati.eventi=dati.eventi||[];dati.schede=dati.schede||[];dati.note=dati.note||[];
   dati.stats=dati.stats||{compitiFatti:0,schedeImparate:0,badgeVisti:[]};
+  dati.note.forEach(n=>{n.foto=n.foto||[]});
   dati.stats.badgeVisti=dati.stats.badgeVisti||[];dati.allarmiFatti=dati.allarmiFatti||{};
   dati.impostazioni=Object.assign({fs:22,velocita:0.95,sfondo:"#fff8e7",allarmi:true,oraAllarme:"16:00",suono:true,voceAllarme:true},dati.impostazioni);
 }
